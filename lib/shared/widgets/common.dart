@@ -265,7 +265,7 @@ class LedgrLogo extends StatelessWidget {
   }
 }
 
-/// Lencana kecil "Segera" untuk fitur yang dijadwalkan minggu berikutnya.
+/// Lencana kecil "Soon" untuk fitur yang belum tersedia.
 class SoonBadge extends StatelessWidget {
   const SoonBadge(this.label, {super.key});
 
@@ -309,11 +309,11 @@ class SurfaceCard extends StatelessWidget {
   }
 }
 
-/// Menampilkan snackbar "segera hadir" untuk fitur minggu 2/3.
-void showSoon(BuildContext context, String feature, String when) {
+/// Menampilkan snackbar untuk fitur yang belum tersedia (lencana "Soon").
+void showSoon(BuildContext context, String feature) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text('$feature dijadwalkan $when')));
+    ..showSnackBar(SnackBar(content: Text('$feature segera hadir. Soon!')));
 }
 
 /// Label untuk mode buku.

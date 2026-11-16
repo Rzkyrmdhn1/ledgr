@@ -331,19 +331,16 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                     children: [
                       FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 120),
-                          transitionBuilder: (child, a) =>
-                              ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(a), child: child),
-                          child: Text(
-                            formatRupiah(_amount),
-                            key: ValueKey(_amount),
-                            style: TextStyle(
-                              fontSize: 44,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: kTabular,
-                              color: _amount == 0 ? c.muted : typeColor,
-                            ),
+                        // Teks biasa (tanpa animasi silang): sebelumnya angka lama dan baru
+                        // tampil bertumpuk sesaat sehingga terlihat dobel saat mengetik cepat.
+                        child: Text(
+                          formatRupiah(_amount),
+                          key: const Key('amount_display'),
+                          style: TextStyle(
+                            fontSize: 44,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: kTabular,
+                            color: _amount == 0 ? c.muted : typeColor,
                           ),
                         ),
                       ),

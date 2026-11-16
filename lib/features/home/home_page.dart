@@ -65,7 +65,7 @@ class HomePage extends ConsumerWidget {
                   ),
                   IconButton(
                     tooltip: 'Notifikasi',
-                    onPressed: () => showSoon(context, 'Notifikasi', 'minggu 3'),
+                    onPressed: () => showSoon(context, 'Notifikasi'),
                     icon: const Icon(Icons.notifications_none_rounded),
                   ),
                 ],

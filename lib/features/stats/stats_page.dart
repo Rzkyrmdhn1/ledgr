@@ -63,7 +63,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             key: const Key('export_pdf'),
             tooltip: 'Ekspor PDF',
             icon: const Icon(Icons.picture_as_pdf_rounded),
-            onPressed: () => showSoon(context, 'Ekspor laporan PDF', 'minggu 3'),
+            onPressed: () => showSoon(context, 'Ekspor laporan PDF'),
           ),
         ],
       ),

@@ -9,7 +9,7 @@ import '../../data/models.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
 
-/// Profil & pengaturan: tema terang/gelap (F34), pilihan palet Color Hunt,
+/// Profil & pengaturan: tema terang/gelap (F34), pilihan 8 tema warna,
 /// sembunyikan nominal (F38), pindah buku Pribadi/Usaha (F48), dan menu fitur lain.
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -92,15 +92,24 @@ class ProfilePage extends ConsumerWidget {
                     style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
                   ),
                 ),
-                const SizedBox(height: Gap.lg),
-                const Text('Palet warna (dari Color Hunt)', style: TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: Gap.sm),
-                for (final p in kPalettes)
-                  _PaletteOption(
-                    palette: p,
-                    selected: settings.paletteId == p.id,
-                    onTap: () => notifier.setPalette(p.id),
+                const SizedBox(height: Gap.md),
+                // Satu baris saja; daftar palet dibuka di lembar bawah supaya halaman tetap rapi.
+                ListTile(
+                  key: const Key('palette_picker'),
+                  contentPadding: EdgeInsets.zero,
+                  minTileHeight: 56,
+                  title: const Text('Tema warna', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(paletteById(settings.paletteId).name, style: TextStyle(color: context.ledgr.muted)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SwatchStrip(palette: paletteById(settings.paletteId), width: 72, height: 24),
+                      const SizedBox(width: Gap.xs),
+                      const Icon(Icons.chevron_right_rounded),
+                    ],
                   ),
+                  onTap: () => _openPalettePicker(context, ref),
+                ),
                 const Divider(height: Gap.xl),
                 SwitchListTile(
                   key: const Key('hide_switch'),
@@ -154,26 +163,26 @@ class ProfilePage extends ConsumerWidget {
                 _MenuTile(
                   icon: Icons.cloud_upload_rounded,
                   label: 'Login & backup cloud',
-                  badge: 'Minggu 2',
-                  onTap: () => showSoon(context, 'Login & backup', 'minggu 2'),
+                  badge: 'Soon',
+                  onTap: () => showSoon(context, 'Login & backup'),
                 ),
                 _MenuTile(
                   icon: Icons.picture_as_pdf_rounded,
                   label: 'Ekspor laporan PDF',
-                  badge: 'Minggu 3',
-                  onTap: () => showSoon(context, 'Ekspor PDF', 'minggu 3'),
+                  badge: 'Soon',
+                  onTap: () => showSoon(context, 'Ekspor PDF'),
                 ),
                 _MenuTile(
                   icon: Icons.lock_rounded,
                   label: 'Kunci PIN & sidik jari',
-                  badge: 'Minggu 3',
-                  onTap: () => showSoon(context, 'Kunci aplikasi', 'minggu 3'),
+                  badge: 'Soon',
+                  onTap: () => showSoon(context, 'Kunci aplikasi'),
                 ),
                 _MenuTile(
                   icon: Icons.alarm_rounded,
                   label: 'Pengingat harian',
-                  badge: 'Minggu 3',
-                  onTap: () => showSoon(context, 'Pengingat harian', 'minggu 3'),
+                  badge: 'Soon',
+                  onTap: () => showSoon(context, 'Pengingat harian'),
                 ),
               ],
             ),
@@ -181,7 +190,7 @@ class ProfilePage extends ConsumerWidget {
           const SizedBox(height: Gap.xl),
           Center(
             child: Text(
-              'Ledgr v0.1.0 · prototype minggu 1\nFont: Plus Jakarta Sans (SIL Open Font License)',
+              'Ledgr v0.1.0 · prototype\nFont: Plus Jakarta Sans (SIL Open Font License)',
               textAlign: TextAlign.center,
               style: TextStyle(color: context.ledgr.muted, fontSize: 12),
             ),
@@ -203,41 +212,135 @@ class _Header extends StatelessWidget {
   );
 }
 
-class _PaletteOption extends StatelessWidget {
-  const _PaletteOption({required this.palette, required this.selected, required this.onTap});
+/// Lembar bawah berisi semua palet dalam grid 2 kolom.
+void _openPalettePicker(BuildContext context, WidgetRef ref) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => Consumer(
+      builder: (context, ref, _) {
+        final current = ref.watch(settingsProvider.select((s) => s.paletteId));
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pilih tema warna', style: context.text.titleMedium),
+                const SizedBox(height: 2),
+                Text(
+                  '${kPalettes.length} palet · berlaku untuk mode terang dan gelap',
+                  style: TextStyle(color: context.ledgr.muted, fontSize: 12.5),
+                ),
+                const SizedBox(height: Gap.md),
+                Flexible(
+                  child: GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    mainAxisSpacing: Gap.md,
+                    crossAxisSpacing: Gap.md,
+                    childAspectRatio: 1.45,
+                    children: [
+                      for (final p in kPalettes)
+                        _PaletteCard(
+                          palette: p,
+                          selected: current == p.id,
+                          onTap: () => ref.read(settingsProvider.notifier).setPalette(p.id),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Deret 4 warna palet dengan garis tepi, supaya warna gelap tetap terlihat di latar gelap.
+class SwatchStrip extends StatelessWidget {
+  const SwatchStrip({super.key, required this.palette, this.width = 96, this.height = 28});
+  final LedgrPalette palette;
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: context.colors.outline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      // stretch: tiap kotak warna setinggi strip (tanpa ini tingginya 0 dan tidak terlihat).
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [for (final c in palette.swatches) Expanded(child: ColoredBox(color: c))],
+      ),
+    );
+  }
+}
+
+class _PaletteCard extends StatelessWidget {
+  const _PaletteCard({required this.palette, required this.selected, required this.onTap});
   final LedgrPalette palette;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Gap.sm),
+    final primary = context.colors.primary;
+    return Material(
+      color: context.colors.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(Radii.md),
       child: InkWell(
         key: Key('palette_${palette.id}'),
         borderRadius: BorderRadius.circular(Radii.md),
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(Gap.md),
+          padding: const EdgeInsets.all(Gap.sm),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Radii.md),
-            border: Border.all(
-              color: selected ? context.colors.primary : context.colors.outline,
-              width: selected ? 2 : 1,
-            ),
+            border: Border.all(color: selected ? primary : Colors.transparent, width: 2),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Row(children: [for (final s in palette.swatches) Container(width: 22, height: 36, color: s)]),
-              ),
-              const SizedBox(width: Gap.md),
+              // Pratinjau mini kartu saldo dengan gradien palet.
               Expanded(
-                child: Text(palette.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(Gap.sm),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(Radii.sm),
+                    gradient: LinearGradient(colors: palette.cardGradient),
+                  ),
+                  child: Align(
+                    alignment: Alignment.bottomLeft,
+                    child: SwatchStrip(palette: palette, width: 64, height: 16),
+                  ),
+                ),
               ),
-              if (selected) Icon(Icons.check_circle_rounded, color: context.colors.primary),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      palette.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                  ),
+                  if (selected) Icon(Icons.check_circle_rounded, color: primary, size: 18),
+                ],
+              ),
             ],
           ),
         ),

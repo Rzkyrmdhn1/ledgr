@@ -157,11 +157,7 @@ void main() {
     final t = c.read(ledgerProvider).txns.firstWhere((t) => t.type == TxnType.expense);
     await tester.tap(find.byKey(const Key('nav_1')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(Key('txn_${t.id}')),
-      200,
-      scrollable: scrollableOf('history_list'),
-    );
+    await tester.scrollUntilVisible(find.byKey(Key('txn_${t.id}')), 200, scrollable: scrollableOf('history_list'));
     await tester.tap(find.byKey(Key('txn_${t.id}')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('edit_txn')));
@@ -175,5 +171,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(ledgerProvider).txnById(t.id)!.amount, t.amount ~/ 10);
     expect(find.text('Perubahan disimpan'), findsOneWidget);
+  });
+
+  testWidgets('nominal tidak tampil dobel saat mengetik cepat (bug #2)', (tester) async {
+    await pumpLedgr(tester);
+    await tester.tap(find.byKey(const Key('fab_add')));
+    await tester.pumpAndSettle();
+    // Ketik cepat tanpa menunggu animasi selesai.
+    for (final k in ['2', '1', '1', '1', '1', '1']) {
+      await tester.tap(find.byKey(Key('key_$k')));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(find.byKey(const Key('amount_display')), findsOneWidget, reason: 'hanya satu teks nominal di layar');
+    }
+    expect(find.text('Rp211.111'), findsOneWidget);
   });
 }

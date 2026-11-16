@@ -146,13 +146,13 @@ class TransactionDetailPage extends ConsumerWidget {
           ),
           const SizedBox(height: Gap.lg),
           SurfaceCard(
-            onTap: () => showSoon(context, 'Lampiran foto struk', 'minggu 3'),
+            onTap: () => showSoon(context, 'Lampiran foto struk'),
             child: Row(
               children: [
                 Icon(Icons.receipt_rounded, color: c.muted),
                 const SizedBox(width: Gap.md),
                 const Expanded(child: Text('Lampirkan foto struk')),
-                const SoonBadge('Segera'),
+                const SoonBadge('Soon'),
               ],
             ),
           ),

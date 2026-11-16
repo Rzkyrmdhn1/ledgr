@@ -18,7 +18,7 @@ class GoalsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Target tabungan')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSoon(context, 'Tambah target', 'minggu 2'),
+        onPressed: () => showSoon(context, 'Tambah target'),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Target'),
       ),

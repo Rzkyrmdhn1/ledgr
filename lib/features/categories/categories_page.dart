@@ -63,7 +63,7 @@ class CategoriesPage extends ConsumerWidget {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => showSoon(context, 'Kategori buatan sendiri', 'minggu 2'),
+          onPressed: () => showSoon(context, 'Kategori buatan sendiri'),
           icon: const Icon(Icons.add_rounded),
           label: const Text('Kategori'),
         ),

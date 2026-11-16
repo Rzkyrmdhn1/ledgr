@@ -26,7 +26,7 @@ class WalletsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Kantong')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSoon(context, 'Tambah kantong', 'minggu 2 (saat data tersimpan)'),
+        onPressed: () => showSoon(context, 'Tambah kantong'),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Kantong'),
       ),

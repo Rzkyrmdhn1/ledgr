@@ -40,5 +40,4 @@ Future<void> typeAmount(WidgetTester tester, String keys) async {
 }
 
 /// Scrollable vertikal milik list dengan [key] (halaman bisa punya list horizontal juga).
-Finder scrollableOf(String key) =>
-    find.descendant(of: find.byKey(Key(key)), matching: find.byType(Scrollable)).first;
+Finder scrollableOf(String key) => find.descendant(of: find.byKey(Key(key)), matching: find.byType(Scrollable)).first;

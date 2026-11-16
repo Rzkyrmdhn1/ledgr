@@ -63,9 +63,9 @@ void main() {
   });
 
   group('palet Color Hunt', () {
-    test('3 palet, masing-masing 4 warna, id unik', () {
-      expect(kPalettes.length, 3);
-      expect(kPalettes.map((p) => p.id).toSet().length, 3);
+    test('8 palet, masing-masing 4 warna, id unik', () {
+      expect(kPalettes.length, 8);
+      expect(kPalettes.map((p) => p.id).toSet().length, 8);
       for (final p in kPalettes) {
         expect(p.swatches.length, 4);
         expect(p.sourceUrl, startsWith('https://colorhunt.co/palette/'));

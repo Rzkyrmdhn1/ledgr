@@ -68,7 +68,7 @@ class DebtsPage extends ConsumerWidget {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => showSoon(context, 'Tambah catatan utang', 'minggu 2'),
+          onPressed: () => showSoon(context, 'Tambah catatan utang'),
           icon: const Icon(Icons.add_rounded),
           label: const Text('Catatan'),
         ),

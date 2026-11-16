@@ -24,7 +24,7 @@ class BudgetPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Anggaran')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSoon(context, 'Tambah anggaran', 'minggu 2 (saat data tersimpan)'),
+        onPressed: () => showSoon(context, 'Tambah anggaran'),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Anggaran'),
       ),

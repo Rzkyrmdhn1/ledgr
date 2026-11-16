@@ -31,8 +31,18 @@ void main() {
     expect(theme.brightness, Brightness.dark);
     expect(theme.colorScheme.primary, kTealNight.primary);
 
-    await tester.ensureVisible(find.byKey(const Key('palette_neon_pop')));
+    // Tema warna dibuka di lembar bawah.
+    await tester.ensureVisible(find.byKey(const Key('palette_picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('palette_picker')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih tema warna'), findsOneWidget);
+    for (final p in kPalettes.take(4)) {
+      expect(find.byKey(Key('palette_${p.id}')), findsOneWidget);
+    }
     await tester.tap(find.byKey(const Key('palette_neon_pop')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(200, 40)); // tutup lembar bawah
     await tester.pumpAndSettle();
     theme = Theme.of(tester.element(find.text('Profil').first));
     expect(theme.colorScheme.primary, kNeonPop.primary);
@@ -144,5 +154,19 @@ void main() {
     await tester.tap(find.byKey(const Key('debt_toggle_d_2')));
     await tester.pumpAndSettle();
     expect(find.text('Lunas'), findsOneWidget);
+  });
+
+  testWidgets('fitur yang belum tersedia berlabel Soon, bukan Minggu 2/3', (tester) async {
+    await pumpLedgr(tester);
+    await tester.tap(find.byKey(const Key('nav_3')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Pengingat harian'), 200, scrollable: scrollableOf('profile_list'));
+    expect(find.text('Soon'), findsNWidgets(4));
+    expect(find.textContaining('Minggu'), findsNothing);
+    await tester.ensureVisible(find.text('Pengingat harian'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pengingat harian'));
+    await tester.pump();
+    expect(find.text('Pengingat harian segera hadir. Soon!'), findsOneWidget);
   });
 }
