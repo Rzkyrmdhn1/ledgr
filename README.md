@@ -1,17 +1,41 @@
-# ledgr
+# Ledgr
 
-Ledgr - catat keuangan pribadi dan usaha
+Aplikasi mobile laporan keuangan untuk **pribadi** dan **usaha (UMKM)**, dibuat dengan Flutter.
+Tugas akhir MK Komputasi Seluler, Politeknik Negeri Lhokseumawe.
 
-## Getting Started
+## Status
 
-This project is a starting point for a Flutter application.
+**Minggu 1: prototype + frontend dasar.** Semua layar utama bisa dibuka dan dicoba dengan data contoh.
+Data masih disimpan di memori, jadi hilang saat aplikasi ditutup. Penyimpanan lokal (drift) dan backend
+Supabase dikerjakan di minggu 2.
 
-A few resources to get you started if this is your first Flutter project:
+## Menjalankan
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+flutter pub get
+flutter run -d chrome          # pratinjau cepat
+flutter run                    # di HP Android (USB debugging aktif)
+flutter test                   # 62 test
+flutter build apk --debug      # APK di build/app/outputs/flutter-apk/
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Opsi demo: `--dart-define=LEDGR_SKIP_ONBOARDING=true` langsung masuk beranda dengan data contoh.
+
+## Struktur `lib/`
+
+```
+lib/
+  main.dart                 titik masuk, kunci orientasi portrait
+  app/                      MaterialApp, router (go_router), kerangka tab bawah
+  core/theme/               palet Color Hunt, tema terang/gelap, ikon
+  core/utils/               format Rupiah, keypad nominal, format tanggal
+  data/                     model, data contoh, perhitungan keuangan
+  state/                    provider Riverpod (pengaturan & buku)
+  shared/widgets/           komponen bersama
+  features/                 satu folder per fitur/layar
+```
+
+## Teknologi
+
+Flutter 3.47.9, Dart 3.13.7, flutter_riverpod, go_router, fl_chart, intl.
+Font Plus Jakarta Sans (SIL Open Font License). Daftar aset di `docs/asset_log.md`.
