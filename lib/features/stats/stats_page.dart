@@ -298,7 +298,15 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                   ],
                 ),
                 const SizedBox(height: Gap.lg),
-                SizedBox(height: 200, child: _FlowChart(flow: flow)),
+                SizedBox(
+                  height: 220,
+                  child: _FlowChart(
+                    key: ValueKey('flow_${_period.name}'),
+                    flow: flow,
+                    incomeLabel: business ? 'Pendapatan' : 'Masuk',
+                    expenseLabel: business ? 'Biaya' : 'Keluar',
+                  ),
+                ),
               ],
             ),
           ),
@@ -423,88 +431,128 @@ class _Legend extends StatelessWidget {
   }
 }
 
-/// Grafik batang masuk vs keluar per periode.
+/// Grafik batang masuk vs keluar per periode (masukan uji coba #7).
+///
+/// - Sumbu kiri memakai [niceAxis]: angka bulat tanpa koma (200 rb, 400 rb, 1 jt).
+/// - Label bawah dua baris: "M1" + "1-7 Nov" (bulan), "Sen" + "16" (minggu).
+/// - Batang tumbuh dari bawah saat grafik muncul / periode diganti, dan
+///   bisa diketuk untuk melihat tanggal dan nominal persisnya.
 class _FlowChart extends StatelessWidget {
-  const _FlowChart({required this.flow});
+  const _FlowChart({super.key, required this.flow, required this.incomeLabel, required this.expenseLabel});
   final List<FlowBucket> flow;
+  final String incomeLabel;
+  final String expenseLabel;
+
+  static const growDuration = Duration(milliseconds: 750);
 
   @override
   Widget build(BuildContext context) {
     final c = context.ledgr;
     final maxV = flow.fold<int>(0, (m, b) => [m, b.income, b.expense].reduce((a, b) => a > b ? a : b));
-    final top = maxV == 0 ? 1.0 : maxV * 1.15;
+    final (top, step) = niceAxis(maxV);
+    final hasSub = flow.any((b) => b.sublabel.isNotEmpty);
     final barWidth = flow.length > 7 ? 7.0 : 12.0;
-    return BarChart(
-      key: const Key('flow_chart'),
-      BarChartData(
-        maxY: top,
-        alignment: BarChartAlignment.spaceAround,
-        gridData: FlGridData(
-          drawVerticalLine: false,
-          horizontalInterval: top / 4,
-          getDrawingHorizontalLine: (_) => FlLine(color: context.colors.outline, strokeWidth: 0.6, dashArray: [4, 4]),
-        ),
-        borderData: FlBorderData(show: false),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 44,
-              interval: top / 4,
-              getTitlesWidget: (v, meta) => v == meta.max
-                  ? const SizedBox.shrink()
-                  : Text(formatCompact(v.round()), style: TextStyle(fontSize: 10, color: c.muted)),
+
+    BarChartRodData rod(double y, Color color) => BarChartRodData(
+      toY: y,
+      width: barWidth,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+      gradient: LinearGradient(
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter,
+        colors: [color.withValues(alpha: 0.55), color],
+      ),
+    );
+
+    // TweenAnimationBuilder: nilai t naik 0 -> 1, tinggi batang = nilai asli × t.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: growDuration,
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) => BarChart(
+        key: const Key('flow_chart'),
+        BarChartData(
+          maxY: top.toDouble(),
+          minY: 0,
+          alignment: BarChartAlignment.spaceAround,
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            horizontalInterval: step.toDouble(),
+            getDrawingHorizontalLine: (_) => FlLine(color: context.colors.outline, strokeWidth: 0.6, dashArray: [4, 4]),
+          ),
+          borderData: FlBorderData(show: false),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 50,
+                interval: step.toDouble(),
+                getTitlesWidget: (v, meta) => SideTitleWidget(
+                  meta: meta,
+                  child: Text(formatAxis(v.round()), style: TextStyle(fontSize: 10, color: c.muted)),
+                ),
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: hasSub ? 38 : 24,
+                getTitlesWidget: (v, meta) {
+                  final i = v.toInt();
+                  if (i < 0 || i >= flow.length) return const SizedBox.shrink();
+                  final b = flow[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          b.label,
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c.muted),
+                        ),
+                        if (b.sublabel.isNotEmpty) Text(b.sublabel, style: TextStyle(fontSize: 9, color: c.muted)),
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 24,
-              getTitlesWidget: (v, meta) {
-                final i = v.toInt();
-                if (i < 0 || i >= flow.length) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(flow[i].label, style: TextStyle(fontSize: 10.5, color: c.muted)),
+          barTouchData: BarTouchData(
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) => context.colors.inverseSurface,
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
+              getTooltipItem: (group, gi, r, ri) {
+                final b = flow[group.x];
+                final when = [b.label, if (b.sublabel.isNotEmpty) b.sublabel].join(' · ');
+                final amount = ri == 0 ? b.income : b.expense;
+                return BarTooltipItem(
+                  '$when\n',
+                  TextStyle(color: context.colors.onInverseSurface, fontSize: 11),
+                  children: [
+                    TextSpan(
+                      text: '${ri == 0 ? incomeLabel : expenseLabel} ${formatRupiah(amount)}',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  ],
                 );
               },
             ),
           ),
+          barGroups: [
+            for (final (i, b) in flow.indexed)
+              BarChartGroupData(
+                x: i,
+                barsSpace: 3,
+                barRods: [rod(b.income * t, c.income), rod(b.expense * t, c.expense)],
+              ),
+          ],
         ),
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => context.colors.inverseSurface,
-            getTooltipItem: (group, gi, rod, ri) => BarTooltipItem(
-              formatRupiah(rod.toY.round()),
-              TextStyle(color: context.colors.onInverseSurface, fontWeight: FontWeight.w700, fontSize: 12),
-            ),
-          ),
-        ),
-        barGroups: [
-          for (final (i, b) in flow.indexed)
-            BarChartGroupData(
-              x: i,
-              barsSpace: 3,
-              barRods: [
-                BarChartRodData(
-                  toY: b.income.toDouble(),
-                  color: c.income,
-                  width: barWidth,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                BarChartRodData(
-                  toY: b.expense.toDouble(),
-                  color: c.expense,
-                  width: barWidth,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ],
-            ),
-        ],
+        duration: Duration.zero,
       ),
-      duration: const Duration(milliseconds: 400),
     );
   }
 }

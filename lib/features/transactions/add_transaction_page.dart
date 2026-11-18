@@ -18,6 +18,8 @@ import '../../state/providers.dart';
 /// - nominal harus > 0 (tombol Simpan nonaktif kalau 0);
 /// - pemasukan/pengeluaran wajib punya kategori;
 /// - transfer: kantong asal dan tujuan harus berbeda;
+/// - pengeluaran/transfer tidak boleh melebihi saldo kantong (masukan uji coba
+///   #6): peringatan tampil langsung saat mengetik dan Simpan ditolak;
 /// - tanggal tidak boleh di masa depan (date picker dibatasi sampai hari ini).
 class AddTransactionPage extends ConsumerStatefulWidget {
   const AddTransactionPage({super.key, this.initialType = TxnType.expense, this.editId});
@@ -44,6 +46,11 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
   /// Pesan validasi yang tampil di bawah nominal (bukan snackbar, supaya
   /// tidak menutupi tombol Simpan).
   String? _error;
+
+  /// True setelah pengguna menekan Simpan padahal saldo tidak cukup: peringatan
+  /// kuning berubah merah. Peringatan hilang sendiri begitu nominal/kantong diubah
+  /// sampai saldo cukup.
+  bool _blockedByBalance = false;
 
   @override
   void initState() {
@@ -109,6 +116,28 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     return null;
   }
 
+  /// Transaksi sesuai isian form saat ini (belum disimpan).
+  Txn _candidate() => Txn(
+    id: _editing?.id ?? '_draft',
+    type: _type,
+    amount: _amount,
+    walletId: _walletId,
+    toWalletId: _type == TxnType.transfer ? _toWalletId : null,
+    categoryId: _type == TxnType.transfer ? null : _categoryId,
+    date: _date,
+    note: _note.text.trim(),
+  );
+
+  /// Pesan kalau isian ini membuat saldo kantong minus, selain itu null.
+  String? _balanceIssue(Ledger ledger) {
+    if (_amount <= 0 || _type == TxnType.income && _editing == null) return null;
+    final notifier = ref.read(ledgerProvider.notifier);
+    final draft = _candidate();
+    final next = _editing != null ? notifier.withUpdated(draft) : ledger.copyWith(txns: [draft, ...ledger.txns]);
+    final short = notifier.check(next);
+    return short == null ? null : InsufficientBalanceException(short).message;
+  }
+
   void _save() {
     final ledger = ref.read(ledgerProvider);
     final error = _validate(ledger);
@@ -117,11 +146,30 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
       setState(() => _error = error);
       return;
     }
+    if (_balanceIssue(ledger) != null) {
+      HapticFeedback.heavyImpact();
+      setState(() => _blockedByBalance = true);
+      return;
+    }
     final notifier = ref.read(ledgerProvider.notifier);
     final note = _note.text.trim();
-    if (_editing != null) {
-      notifier.updateTxn(
-        _editing!.copyWith(
+    try {
+      if (_editing != null) {
+        notifier.updateTxn(
+          _editing!.copyWith(
+            type: _type,
+            amount: _amount,
+            walletId: _walletId,
+            toWalletId: _toWalletId,
+            categoryId: _categoryId,
+            date: _date,
+            note: note,
+            clearCategory: _type == TxnType.transfer,
+            clearToWallet: _type != TxnType.transfer,
+          ),
+        );
+      } else {
+        notifier.addTxn(
           type: _type,
           amount: _amount,
           walletId: _walletId,
@@ -129,20 +177,13 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
           categoryId: _categoryId,
           date: _date,
           note: note,
-          clearCategory: _type == TxnType.transfer,
-          clearToWallet: _type != TxnType.transfer,
-        ),
-      );
-    } else {
-      notifier.addTxn(
-        type: _type,
-        amount: _amount,
-        walletId: _walletId,
-        toWalletId: _toWalletId,
-        categoryId: _categoryId,
-        date: _date,
-        note: note,
-      );
+        );
+      }
+    } on InsufficientBalanceException catch (e) {
+      // Pengaman kedua: notifier juga menolak saldo minus.
+      HapticFeedback.heavyImpact();
+      setState(() => _error = e.message);
+      return;
     }
     HapticFeedback.mediumImpact();
     final messenger = ScaffoldMessenger.of(context);
@@ -282,6 +323,11 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
     final cat = ledger.categoryById(_categoryId);
     final wallet = ledger.walletById(_walletId);
     final toWallet = ledger.walletById(_toWalletId);
+    // Peringatan langsung (sebelum Simpan) kalau nominal melebihi saldo.
+    final balanceWarning = _error == null ? _balanceIssue(ledger) : null;
+    final message = _error ?? balanceWarning;
+    final isError = _error != null || (_blockedByBalance && balanceWarning != null);
+    final messageColor = isError ? c.expense : c.warning;
 
     return Scaffold(
       appBar: AppBar(
@@ -346,23 +392,27 @@ class _AddTransactionPageState extends ConsumerState<AddTransactionPage> {
                       ),
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 180),
-                        child: _error == null
+                        child: message == null
                             ? const SizedBox(height: 22)
                             : Padding(
-                                key: ValueKey(_error),
+                                key: ValueKey(message),
                                 padding: const EdgeInsets.only(top: Gap.xs),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.error_outline_rounded, size: 16, color: c.expense),
+                                    Icon(
+                                      isError ? Icons.error_outline_rounded : Icons.warning_amber_rounded,
+                                      size: 16,
+                                      color: messageColor,
+                                    ),
                                     const SizedBox(width: 4),
                                     // Flexible: pesan panjang turun ke baris baru, tidak overflow di layar kecil.
                                     Flexible(
                                       child: Text(
-                                        _error!,
-                                        key: const Key('form_error'),
+                                        message,
+                                        key: Key(isError ? 'form_error' : 'balance_warning'),
                                         textAlign: TextAlign.center,
-                                        style: TextStyle(color: c.expense, fontWeight: FontWeight.w600),
+                                        style: TextStyle(color: messageColor, fontWeight: FontWeight.w600),
                                       ),
                                     ),
                                   ],

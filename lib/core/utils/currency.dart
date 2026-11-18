@@ -43,5 +43,31 @@ String formatCompact(int value) {
   return '$sign$abs';
 }
 
+/// Skala sumbu grafik dengan angka "cantik" (masukan uji coba #7).
+///
+/// Langkah dipilih dari deret 1-2-5 × 10ⁿ (misal 100 rb, 200 rb, 500 rb, 1 jt),
+/// yang terkecil sehingga jumlah garis di atas nol paling banyak [maxTicks].
+/// Contoh: maks 862.500 → langkah 200 rb, puncak 1 jt (0, 200 rb, ..., 1 jt).
+/// Hasil: (puncak, langkah), dengan puncak ≥ [maxValue] dan kelipatan langkah.
+(int top, int step) niceAxis(int maxValue, {int maxTicks = 5}) {
+  if (maxValue <= 0) return (4000, 1000);
+  for (var magnitude = 1000; ; magnitude *= 10) {
+    for (final m in const [1, 2, 5]) {
+      final step = m * magnitude;
+      final top = ((maxValue + step - 1) ~/ step) * step;
+      if (top ~/ step <= maxTicks) return (top, step);
+    }
+  }
+}
+
+/// Label sumbu tanpa koma (permintaan user): 0, 500, 300 rb, 2 jt, 1.500 rb, 3 M.
+/// Nilai yang tidak bulat dalam jt/M ditulis dalam rb supaya tetap tanpa koma.
+String formatAxis(int value) {
+  if (value >= 1000000000 && value % 1000000000 == 0) return '${value ~/ 1000000000} M';
+  if (value >= 1000000 && value % 1000000 == 0) return '${value ~/ 1000000} jt';
+  if (value >= 1000 && value % 1000 == 0) return '${groupDigits(value ~/ 1000)} rb';
+  return groupDigits(value);
+}
+
 /// Teks pengganti saat nominal disembunyikan (fitur F38).
 const String kHiddenAmount = 'Rp••••••';

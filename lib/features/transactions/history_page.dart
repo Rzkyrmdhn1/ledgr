@@ -9,9 +9,11 @@ import '../../data/finance_calc.dart';
 import '../../data/models.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
+import 'txn_actions.dart';
 
 /// Riwayat transaksi per hari (F05) + cari & filter (F06) + geser untuk hapus
-/// dengan tombol Urungkan (F02).
+/// dengan konfirmasi dan tombol Urungkan (F02, masukan #4) + tahan untuk menu
+/// aksi cepat (masukan #5).
 class HistoryPage extends ConsumerStatefulWidget {
   const HistoryPage({super.key});
 
@@ -33,19 +35,22 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   bool get _hasAdvancedFilter => _categoryId != null || _walletId != null;
 
-  void _delete(Txn t) {
-    final notifier = ref.read(ledgerProvider.notifier);
-    final removed = notifier.deleteTxn(t.id);
-    if (removed == null) return;
-    HapticFeedback.mediumImpact();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('Transaksi dihapus'),
-          action: SnackBarAction(label: 'Urungkan', onPressed: () => notifier.restoreTxn(removed)),
-        ),
-      );
+  /// Dipanggil saat baris digeser sampai ujung: tanya dulu sebelum menghapus
+  /// (masukan #4: supaya tidak terhapus karena tidak sengaja tergeser).
+  /// Mengembalikan true hanya kalau benar-benar terhapus; kalau Batal, baris
+  /// kembali ke tempatnya.
+  Future<bool> _confirmSwipe(Txn t) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final blocked = deleteBlockedReason(ref, t);
+    if (blocked != null) {
+      HapticFeedback.heavyImpact();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(blocked)));
+      return false;
+    }
+    if (!await confirmDeleteTxn(context)) return false;
+    return deleteTxnWithUndo(ref, messenger, t);
   }
 
   Future<void> _openFilter(Ledger ledger) async {
@@ -262,10 +267,14 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                                 color: c.expense.withValues(alpha: 0.15),
                                 child: Icon(Icons.delete_rounded, color: c.expense),
                               ),
-                              onDismissed: (_) => _delete(t),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
-                                child: TxnTile(txn: t),
+                              // Penghapusan sudah terjadi di confirmDismiss (setelah dialog).
+                              confirmDismiss: (_) => _confirmSwipe(t),
+                              child: TxnQuickActions(
+                                txn: t,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
+                                  child: TxnTile(txn: t),
+                                ),
                               ),
                             ),
                         ],

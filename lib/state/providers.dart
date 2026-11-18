@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/palettes.dart';
+import '../core/utils/currency.dart';
 import '../data/dummy_data.dart';
+import '../data/finance_calc.dart';
 import '../data/models.dart';
 
 /// Sumber waktu. Di-override di test supaya tanggal "hari ini" tetap.
@@ -55,6 +57,20 @@ final settingsProvider = NotifierProvider<SettingsNotifier, SettingsState>(Setti
 
 // ---------------- Data buku (ledger) ----------------
 
+/// Dilempar saat sebuah perubahan akan membuat saldo kantong minus
+/// (masukan uji coba #6: transfer/pengeluaran melebihi saldo harus diblokir).
+class InsufficientBalanceException implements Exception {
+  const InsufficientBalanceException(this.shortfall);
+  final BalanceShortfall shortfall;
+
+  /// Pesan untuk pengguna, misal "Saldo Tunai tidak cukup. Saldo sekarang Rp472.000."
+  String get message =>
+      'Saldo ${shortfall.wallet.name} tidak cukup. Saldo sekarang ${formatRupiah(shortfall.available)}.';
+
+  @override
+  String toString() => message;
+}
+
 /// Menyimpan buku yang sedang aktif. Minggu 1 seluruhnya di memori (data contoh);
 /// minggu 2 diganti repository drift + Supabase dengan antarmuka yang sama.
 class LedgerNotifier extends Notifier<Ledger> {
@@ -99,6 +115,16 @@ class LedgerNotifier extends Notifier<Ledger> {
 
   String _newId(String prefix) => '${prefix}_new_${++_idCounter}';
 
+  /// Menerapkan [next] sebagai state baru kalau tidak ada kantong yang jadi minus.
+  void _commit(Ledger next) {
+    final short = FinanceCalc.shortfall(state, next);
+    if (short != null) throw InsufficientBalanceException(short);
+    state = next;
+  }
+
+  /// Memeriksa tanpa menyimpan: apakah [next] membuat saldo minus? (untuk UI)
+  BalanceShortfall? check(Ledger next) => FinanceCalc.shortfall(state, next);
+
   /// Menambah transaksi baru dan mengembalikan id-nya.
   String addTxn({
     required TxnType type,
@@ -119,23 +145,30 @@ class LedgerNotifier extends Notifier<Ledger> {
       date: date,
       note: note.trim(),
     );
-    state = state.copyWith(txns: _sorted([txn, ...state.txns]));
+    _commit(state.copyWith(txns: _sorted([txn, ...state.txns])));
     return txn.id;
   }
 
-  void updateTxn(Txn updated) {
-    state = state.copyWith(txns: _sorted([for (final t in state.txns) t.id == updated.id ? updated : t]));
-  }
+  /// Buku hasil penggantian satu transaksi (dipakai [updateTxn] dan pemeriksaan di UI).
+  Ledger withUpdated(Txn updated) =>
+      state.copyWith(txns: _sorted([for (final t in state.txns) t.id == updated.id ? updated : t]));
+
+  /// Buku hasil penghapusan satu transaksi.
+  Ledger withoutTxn(String id) => state.copyWith(txns: state.txns.where((t) => t.id != id).toList());
+
+  void updateTxn(Txn updated) => _commit(withUpdated(updated));
 
   /// Menghapus transaksi dan mengembalikannya (untuk tombol Urungkan, F02).
+  /// Ditolak kalau menghapusnya membuat saldo minus (misal menghapus pemasukan
+  /// yang uangnya sudah terpakai).
   Txn? deleteTxn(String id) {
     final removed = state.txnById(id);
     if (removed == null) return null;
-    state = state.copyWith(txns: state.txns.where((t) => t.id != id).toList());
+    _commit(withoutTxn(id));
     return removed;
   }
 
-  void restoreTxn(Txn txn) => state = state.copyWith(txns: _sorted([txn, ...state.txns]));
+  void restoreTxn(Txn txn) => _commit(state.copyWith(txns: _sorted([txn, ...state.txns])));
 
   void toggleDebtPaid(String id) {
     state = state.copyWith(debts: [for (final d in state.debts) d.id == id ? d.copyWith(paid: !d.paid) : d]);

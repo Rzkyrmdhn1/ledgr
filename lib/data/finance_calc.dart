@@ -31,6 +31,23 @@ class FinanceCalc {
   /// Total semua kantong. Transfer saling meniadakan, jadi tidak mengubah total.
   static int totalBalance(Ledger l) => l.wallets.fold(0, (sum, w) => sum + walletBalance(l, w.id));
 
+  /// Aturan "saldo tidak boleh minus" (masukan uji coba #6).
+  ///
+  /// Membandingkan buku sebelum dan sesudah sebuah perubahan (tambah, edit,
+  /// hapus, pulihkan transaksi, atau ubah saldo awal). Mengembalikan kantong
+  /// pertama yang saldonya menjadi minus **dan** turun karena perubahan itu,
+  /// atau null kalau aman. Kantong yang sudah minus sebelumnya (data lama)
+  /// tidak memblokir perubahan yang justru menaikkan saldonya.
+  static BalanceShortfall? shortfall(Ledger before, Ledger after) {
+    for (final w in after.wallets) {
+      final now = walletBalance(after, w.id);
+      if (now >= 0) continue;
+      final was = before.walletById(w.id) == null ? 0 : walletBalance(before, w.id);
+      if (now < was) return BalanceShortfall(w, was);
+    }
+    return null;
+  }
+
   // ---------------- Periode ----------------
 
   /// Transaksi di rentang [start, end) (end eksklusif).
@@ -69,42 +86,51 @@ class FinanceCalc {
   }
 
   /// Pemasukan dan pengeluaran per hari untuk [days] hari terakhir (termasuk hari ini).
+  /// Label kedua = tanggal (misal "16").
   static List<FlowBucket> dailyFlow(Iterable<Txn> txns, DateTime today, int days) {
     final end = dateOnly(today);
     return [
       for (var i = days - 1; i >= 0; i--)
         _bucket(
           txns,
-          end.subtract(Duration(days: i)),
-          end.subtract(Duration(days: i - 1)),
-          kWeekdayShort[end.subtract(Duration(days: i)).weekday - 1],
+          DateTime(end.year, end.month, end.day - i),
+          DateTime(end.year, end.month, end.day - i + 1),
+          kWeekdayShort[DateTime(end.year, end.month, end.day - i).weekday - 1],
+          '${DateTime(end.year, end.month, end.day - i).day}',
         ),
     ];
   }
 
   /// Arus kas per minggu dalam satu bulan (Minggu ke-1..5).
+  /// Label "M1" dan rentang tanggal "1-7 Nov" (masukan uji coba #7).
   static List<FlowBucket> weeklyFlowInMonth(Iterable<Txn> txns, DateTime month) {
-    final start = monthStart(month);
     final days = daysInMonth(month.year, month.month);
+    final mon = kMonthShort[month.month - 1];
     final buckets = <FlowBucket>[];
     for (var w = 0; w * 7 < days; w++) {
-      final s = start.add(Duration(days: w * 7));
-      var e = start.add(Duration(days: (w + 1) * 7));
-      final monthEnd = nextMonthStart(month);
-      if (e.isAfter(monthEnd)) e = monthEnd;
-      buckets.add(_bucket(txns, s, e, 'M${w + 1}'));
+      final first = w * 7 + 1;
+      final last = (w + 1) * 7 > days ? days : (w + 1) * 7;
+      buckets.add(
+        _bucket(
+          txns,
+          DateTime(month.year, month.month, first),
+          DateTime(month.year, month.month, last + 1),
+          'M${w + 1}',
+          first == last ? '$first $mon' : '$first-$last $mon',
+        ),
+      );
     }
     return buckets;
   }
 
   /// Arus kas per bulan dalam satu tahun.
   static List<FlowBucket> monthlyFlowInYear(Iterable<Txn> txns, int year) => [
-    for (var m = 1; m <= 12; m++) _bucket(txns, DateTime(year, m), DateTime(year, m + 1), kMonthShort[m - 1]),
+    for (var m = 1; m <= 12; m++) _bucket(txns, DateTime(year, m), DateTime(year, m + 1), kMonthShort[m - 1], ''),
   ];
 
-  static FlowBucket _bucket(Iterable<Txn> txns, DateTime start, DateTime end, String label) {
+  static FlowBucket _bucket(Iterable<Txn> txns, DateTime start, DateTime end, String label, String sublabel) {
     final r = inRange(txns, start, end);
-    return FlowBucket(label, sumOf(r, TxnType.income), sumOf(r, TxnType.expense));
+    return FlowBucket(label, sumOf(r, TxnType.income), sumOf(r, TxnType.expense), sublabel: sublabel);
   }
 
   // ---------------- Riwayat (F05, F06) ----------------
@@ -269,10 +295,22 @@ class CategoryTotal {
 }
 
 class FlowBucket {
-  const FlowBucket(this.label, this.income, this.expense);
+  const FlowBucket(this.label, this.income, this.expense, {this.sublabel = ''});
   final String label;
+
+  /// Baris kedua label sumbu: rentang tanggal ("1-7 Nov") atau tanggal ("16").
+  final String sublabel;
   final int income;
   final int expense;
+}
+
+/// Hasil pemeriksaan saldo: kantong yang akan minus dan saldo yang tersedia.
+class BalanceShortfall {
+  const BalanceShortfall(this.wallet, this.available);
+  final Wallet wallet;
+
+  /// Saldo kantong sebelum perubahan (yang boleh dipakai).
+  final int available;
 }
 
 class DayGroup {

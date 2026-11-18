@@ -10,6 +10,7 @@ import '../../core/utils/date_fmt.dart';
 import '../../data/models.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
+import 'txn_actions.dart';
 
 /// Detail satu transaksi + tombol edit dan hapus (F02).
 class TransactionDetailPage extends ConsumerWidget {
@@ -17,40 +18,18 @@ class TransactionDetailPage extends ConsumerWidget {
 
   final String txnId;
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Hapus transaksi?'),
-        content: const Text(
-          'Saldo kantong akan dihitung ulang. Kamu masih bisa mengurungkan sesaat setelah menghapus.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          TextButton(
-            key: const Key('confirm_delete'),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text('Hapus', style: TextStyle(color: context.ledgr.expense)),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    final notifier = ref.read(ledgerProvider.notifier);
-    final removed = notifier.deleteTxn(txnId);
-    HapticFeedback.mediumImpact();
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, Txn t) async {
     final messenger = ScaffoldMessenger.of(context);
-    context.pop();
-    if (removed != null) {
+    final blocked = deleteBlockedReason(ref, t);
+    if (blocked != null) {
+      HapticFeedback.heavyImpact();
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: const Text('Transaksi dihapus'),
-            action: SnackBarAction(label: 'Urungkan', onPressed: () => notifier.restoreTxn(removed)),
-          ),
-        );
+        ..showSnackBar(SnackBar(content: Text(blocked)));
+      return;
     }
+    if (!await confirmDeleteTxn(context) || !context.mounted) return;
+    if (deleteTxnWithUndo(ref, messenger, t)) context.pop();
   }
 
   @override
@@ -93,7 +72,7 @@ class TransactionDetailPage extends ConsumerWidget {
             key: const Key('delete_txn'),
             tooltip: 'Hapus',
             icon: const Icon(Icons.delete_outline_rounded),
-            onPressed: () => _confirmDelete(context, ref),
+            onPressed: () => _confirmDelete(context, ref, t),
           ),
         ],
       ),
