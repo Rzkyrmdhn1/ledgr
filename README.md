@@ -9,13 +9,39 @@ Tugas akhir MK Komputasi Seluler, Politeknik Negeri Lhokseumawe.
 Data masih disimpan di memori, jadi hilang saat aplikasi ditutup. Penyimpanan lokal (drift) dan backend
 Supabase dikerjakan di minggu 2.
 
-## Menjalankan
+## Cara mencoba di laptop sendiri
+
+Bisa di Windows, macOS, maupun Linux. HP tidak wajib karena aplikasi bisa dibuka di Chrome.
+
+1. Install Flutter (versi stable) dengan mengikuti panduan resmi: https://docs.flutter.dev/get-started/install
+   Cek hasilnya dengan `flutter doctor`. Untuk mencoba di Chrome cukup baris **Flutter** dan **Chrome** yang centang.
+2. Clone repo ini lalu jalankan:
+
+   ```bash
+   git clone https://github.com/Rzkyrmdhn1/ledgr.git
+   cd ledgr
+   flutter pub get
+   flutter run -d chrome
+   ```
+
+   Run pertama memakan waktu sekitar 1 menit untuk kompilasi.
+3. Mau langsung masuk beranda dengan data contoh (melewati onboarding)?
+
+   ```bash
+   flutter run -d chrome --dart-define=LEDGR_SKIP_ONBOARDING=true
+   ```
+
+Catatan:
+- Ledgr didesain untuk layar HP portrait. Di Chrome, perkecil jendela atau buka DevTools (F12), lalu aktifkan mode perangkat (Ctrl+Shift+M / Cmd+Shift+M) supaya tampilannya pas.
+- Data masih disimpan di memori, jadi hilang saat halaman di-refresh atau aplikasi ditutup.
+- Pengguna Android bisa menjalankan di HP lewat kabel USB (USB debugging aktif) dengan `flutter run`.
+  Versi iPhone belum tersedia (proyek ini belum punya folder `ios/`), jadi pengguna iPhone pakai Chrome di laptop saja.
+
+## Perintah lain
 
 ```bash
-flutter pub get
-flutter run -d chrome          # pratinjau cepat
-flutter run                    # di HP Android (USB debugging aktif)
-flutter test                   # 62 test
+flutter test                   # 64 test
+flutter analyze
 flutter build apk --debug      # APK di build/app/outputs/flutter-apk/
 ```
 
