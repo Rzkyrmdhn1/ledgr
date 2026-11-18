@@ -6,8 +6,9 @@ import '../../core/theme/icons.dart';
 import '../../data/models.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
+import '../manage/editors.dart';
 
-/// Daftar kategori bawaan (F13). Tambah/ubah kategori (F14) menyusul.
+/// Daftar kategori (F13) + tambah/ubah/hapus kategori sendiri (F14).
 class CategoriesPage extends ConsumerWidget {
   const CategoriesPage({super.key});
 
@@ -29,6 +30,8 @@ class CategoriesPage extends ConsumerWidget {
         itemBuilder: (context, i) {
           final c = cats[i];
           return SurfaceCard(
+            key: Key('category_card_${c.id}'),
+            onTap: () => showCategoryEditor(context, type: type, category: c),
             padding: const EdgeInsets.all(Gap.sm),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -62,10 +65,17 @@ class CategoriesPage extends ConsumerWidget {
             ],
           ),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => showSoon(context, 'Kategori buatan sendiri'),
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Kategori'),
+        // Builder: butuh context di bawah DefaultTabController untuk tahu tab aktif.
+        floatingActionButton: Builder(
+          builder: (context) => FloatingActionButton.extended(
+            key: const Key('fab_category'),
+            onPressed: () => showCategoryEditor(
+              context,
+              type: DefaultTabController.of(context).index == 0 ? TxnType.expense : TxnType.income,
+            ),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Kategori'),
+          ),
         ),
         body: TabBarView(children: [grid(TxnType.expense), grid(TxnType.income)]),
       ),

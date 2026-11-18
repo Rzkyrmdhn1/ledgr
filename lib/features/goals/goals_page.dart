@@ -6,6 +6,7 @@ import '../../core/theme/icons.dart';
 import '../../core/utils/date_fmt.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
+import '../manage/editors.dart';
 
 /// Target tabungan (F18).
 class GoalsPage extends ConsumerWidget {
@@ -18,7 +19,8 @@ class GoalsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Target tabungan')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSoon(context, 'Tambah target'),
+        key: const Key('fab_goal'),
+        onPressed: () => showGoalEditor(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Target'),
       ),
@@ -37,6 +39,8 @@ class GoalsPage extends ConsumerWidget {
               itemBuilder: (context, i) {
                 final g = goals[i];
                 return SurfaceCard(
+                  key: Key('goal_card_${g.id}'),
+                  onTap: () => showGoalEditor(context, goal: g),
                   child: Row(
                     children: [
                       SizedBox(
@@ -83,6 +87,12 @@ class GoalsPage extends ConsumerWidget {
                             ),
                           ],
                         ),
+                      ),
+                      IconButton.filledTonal(
+                        key: Key('goal_deposit_${g.id}'),
+                        tooltip: 'Tambah / ambil tabungan',
+                        onPressed: () => showGoalDeposit(context, g),
+                        icon: const Icon(Icons.savings_outlined),
                       ),
                     ],
                   ),

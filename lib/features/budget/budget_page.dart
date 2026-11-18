@@ -7,6 +7,7 @@ import '../../core/utils/date_fmt.dart';
 import '../../data/finance_calc.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
+import '../manage/editors.dart';
 
 /// Anggaran bulanan per kategori (F16).
 /// Warna progres: hijau (< 80%), kuning (80-99%), merah (>= 100%).
@@ -24,7 +25,8 @@ class BudgetPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Anggaran')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSoon(context, 'Tambah anggaran'),
+        key: const Key('fab_budget'),
+        onPressed: () => showBudgetEditor(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Anggaran'),
       ),
@@ -77,7 +79,10 @@ class BudgetPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: Gap.lg),
                 for (final u in usages) ...[
-                  SurfaceCard(child: BudgetProgressRow(usage: u)),
+                  SurfaceCard(
+                    onTap: () => showBudgetEditor(context, categoryId: u.category.id),
+                    child: BudgetProgressRow(usage: u),
+                  ),
                   const SizedBox(height: Gap.md),
                 ],
               ],

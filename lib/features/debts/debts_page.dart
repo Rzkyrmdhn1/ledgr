@@ -7,6 +7,7 @@ import '../../core/utils/date_fmt.dart';
 import '../../data/models.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
+import '../manage/editors.dart';
 
 /// Utang-piutang (F19). Bisa ditandai lunas (perubahan masih di memori).
 class DebtsPage extends ConsumerWidget {
@@ -68,7 +69,8 @@ class DebtsPage extends ConsumerWidget {
           ),
         ),
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => showSoon(context, 'Tambah catatan utang'),
+          key: const Key('fab_debt'),
+          onPressed: () => showDebtEditor(context),
           icon: const Icon(Icons.add_rounded),
           label: const Text('Catatan'),
         ),
@@ -101,6 +103,8 @@ class _DebtTile extends StatelessWidget {
     return Opacity(
       opacity: debt.paid ? 0.55 : 1,
       child: SurfaceCard(
+        key: Key('debt_card_${debt.id}'),
+        onTap: () => showDebtEditor(context, debt: debt),
         child: Row(
           children: [
             CircleAvatar(

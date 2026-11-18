@@ -7,8 +7,9 @@ import '../../data/finance_calc.dart';
 import '../../data/models.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
+import '../manage/editors.dart';
 
-/// Daftar kantong (F10, F11, F50).
+/// Daftar kantong (F10, F11, F50). Ketuk kartu untuk mengubah/menghapus.
 class WalletsPage extends ConsumerWidget {
   const WalletsPage({super.key});
 
@@ -26,7 +27,8 @@ class WalletsPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Kantong')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showSoon(context, 'Tambah kantong'),
+        key: const Key('fab_wallet'),
+        onPressed: () => showWalletEditor(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Kantong'),
       ),
@@ -41,7 +43,10 @@ class WalletsPage extends ConsumerWidget {
           ),
           const SizedBox(height: Gap.lg),
           for (final w in ledger.wallets) ...[
-            _WalletCard(wallet: w, balance: FinanceCalc.walletBalance(ledger, w.id)),
+            GestureDetector(
+              onTap: () => showWalletEditor(context, wallet: w),
+              child: _WalletCard(wallet: w, balance: FinanceCalc.walletBalance(ledger, w.id)),
+            ),
             const SizedBox(height: Gap.md),
           ],
         ],

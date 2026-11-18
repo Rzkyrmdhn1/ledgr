@@ -5,7 +5,6 @@
 //   flutter build web -t tool/web_db_probe.dart -o /tmp/probe
 //   (sajikan foldernya, buka 2x di Chrome dengan profil yang sama)
 // Setiap kali dibuka, angka "run" di console naik 1 kalau data tersimpan.
-import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ledgr/data/local/database.dart';
 
