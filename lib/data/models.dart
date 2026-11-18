@@ -1,7 +1,7 @@
 /// Model data Ledgr (requirement bagian 7.5).
 ///
-/// Minggu 1 masih disimpan di memori (data contoh). Minggu 2 model ini
-/// dipetakan ke tabel drift (lokal) dan Supabase (cloud).
+/// Model ini dipetakan ke tabel drift (`data/local/database.dart`) dan
+/// tabel Supabase (`supabase/schema.sql`).
 /// Ikon disimpan sebagai `iconKey` (string) dan warna sebagai `int` ARGB
 /// supaya mudah disimpan di database.
 library;
@@ -46,12 +46,12 @@ class Wallet {
   final int color;
   final int initialBalance;
 
-  Wallet copyWith({String? name, int? initialBalance}) => Wallet(
+  Wallet copyWith({String? name, WalletType? type, String? iconKey, int? color, int? initialBalance}) => Wallet(
     id: id,
     name: name ?? this.name,
-    type: type,
-    iconKey: iconKey,
-    color: color,
+    type: type ?? this.type,
+    iconKey: iconKey ?? this.iconKey,
+    color: color ?? this.color,
     initialBalance: initialBalance ?? this.initialBalance,
   );
 }
@@ -73,6 +73,15 @@ class Category {
   final String iconKey;
   final int color;
   final CostGroup? group;
+
+  Category copyWith({String? name, String? iconKey, int? color, CostGroup? group, bool clearGroup = false}) => Category(
+    id: id,
+    name: name ?? this.name,
+    type: type,
+    iconKey: iconKey ?? this.iconKey,
+    color: color ?? this.color,
+    group: clearGroup ? null : (group ?? this.group),
+  );
 }
 
 /// Satu transaksi. Untuk transfer: [walletId] = asal, [toWalletId] = tujuan,
@@ -127,6 +136,9 @@ class Budget {
   final String id;
   final String categoryId;
   final int limit;
+
+  Budget copyWith({String? categoryId, int? limit}) =>
+      Budget(id: id, categoryId: categoryId ?? this.categoryId, limit: limit ?? this.limit);
 }
 
 /// Target tabungan (F18).
@@ -147,6 +159,22 @@ class SavingGoal {
   final DateTime? deadline;
 
   double get progress => target <= 0 ? 0 : (saved / target).clamp(0, 1).toDouble();
+
+  SavingGoal copyWith({
+    String? name,
+    String? iconKey,
+    int? target,
+    int? saved,
+    DateTime? deadline,
+    bool clearDeadline = false,
+  }) => SavingGoal(
+    id: id,
+    name: name ?? this.name,
+    iconKey: iconKey ?? this.iconKey,
+    target: target ?? this.target,
+    saved: saved ?? this.saved,
+    deadline: clearDeadline ? null : (deadline ?? this.deadline),
+  );
 }
 
 /// Utang-piutang (F19). [owedToMe] true = piutang (orang lain berutang ke saya).
@@ -166,8 +194,21 @@ class Debt {
   final DateTime? dueDate;
   final bool paid;
 
-  Debt copyWith({bool? paid}) =>
-      Debt(id: id, person: person, amount: amount, owedToMe: owedToMe, dueDate: dueDate, paid: paid ?? this.paid);
+  Debt copyWith({
+    String? person,
+    int? amount,
+    bool? owedToMe,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+    bool? paid,
+  }) => Debt(
+    id: id,
+    person: person ?? this.person,
+    amount: amount ?? this.amount,
+    owedToMe: owedToMe ?? this.owedToMe,
+    dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
+    paid: paid ?? this.paid,
+  );
 }
 
 /// Seluruh isi satu buku. Immutable: setiap perubahan membuat objek baru.

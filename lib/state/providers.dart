@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,10 +7,20 @@ import '../core/theme/palettes.dart';
 import '../core/utils/currency.dart';
 import '../data/dummy_data.dart';
 import '../data/finance_calc.dart';
+import '../data/local/ledger_store.dart';
 import '../data/models.dart';
 
 /// Sumber waktu. Di-override di test supaya tanggal "hari ini" tetap.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+// ---------------- Penyimpanan ----------------
+
+/// Lapisan penyimpanan. Di `main.dart` diganti [DriftLedgerStore] (SQLite);
+/// default memori supaya test tidak menyentuh database asli.
+final ledgerStoreProvider = Provider<LedgerStore>((ref) => MemoryLedgerStore());
+
+/// Data yang dibaca dari penyimpanan saat aplikasi dibuka (di-override di `main.dart`).
+final bootDataProvider = Provider<StoredData>((ref) => StoredData.empty);
 
 // ---------------- Pengaturan tampilan ----------------
 
@@ -40,17 +52,43 @@ class SettingsState {
         hideAmounts: hideAmounts ?? this.hideAmounts,
         onboarded: onboarded ?? this.onboarded,
       );
+
+  /// Membaca pengaturan tersimpan; nilai yang tidak ada/rusak memakai default.
+  factory SettingsState.fromStored(Map<String, String> s) => SettingsState(
+    themeMode: ThemeMode.values.asNameMap()[s[SettingKeys.themeMode]] ?? ThemeMode.system,
+    paletteId: paletteById(s[SettingKeys.paletteId] ?? 'teal_night').id,
+    hideAmounts: s[SettingKeys.hideAmounts] == 'true',
+    onboarded: kSkipOnboarding || s[SettingKeys.onboarded] == 'true',
+  );
 }
 
-/// Minggu 1: pengaturan hanya di memori. Minggu 2 disimpan ke perangkat.
+/// Pengaturan tampilan. Setiap perubahan langsung disimpan ke perangkat
+/// sehingga tema, palet, dan status onboarding diingat saat aplikasi dibuka lagi.
 class SettingsNotifier extends Notifier<SettingsState> {
   @override
-  SettingsState build() => const SettingsState();
+  SettingsState build() => SettingsState.fromStored(ref.read(bootDataProvider).settings);
 
-  void setThemeMode(ThemeMode mode) => state = state.copyWith(themeMode: mode);
-  void setPalette(String id) => state = state.copyWith(paletteId: paletteById(id).id);
-  void toggleHideAmounts() => state = state.copyWith(hideAmounts: !state.hideAmounts);
-  void completeOnboarding() => state = state.copyWith(onboarded: true);
+  LedgerStore get _store => ref.read(ledgerStoreProvider);
+
+  void setThemeMode(ThemeMode mode) {
+    state = state.copyWith(themeMode: mode);
+    _store.saveSetting(SettingKeys.themeMode, mode.name);
+  }
+
+  void setPalette(String id) {
+    state = state.copyWith(paletteId: paletteById(id).id);
+    _store.saveSetting(SettingKeys.paletteId, state.paletteId);
+  }
+
+  void toggleHideAmounts() {
+    state = state.copyWith(hideAmounts: !state.hideAmounts);
+    _store.saveSetting(SettingKeys.hideAmounts, '${state.hideAmounts}');
+  }
+
+  void completeOnboarding() {
+    state = state.copyWith(onboarded: true);
+    _store.saveSetting(SettingKeys.onboarded, 'true');
+  }
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, SettingsState>(SettingsNotifier.new);
@@ -71,15 +109,58 @@ class InsufficientBalanceException implements Exception {
   String toString() => message;
 }
 
-/// Menyimpan buku yang sedang aktif. Minggu 1 seluruhnya di memori (data contoh);
-/// minggu 2 diganti repository drift + Supabase dengan antarmuka yang sama.
+/// Dilempar saat data tidak boleh dihapus/diubah (misal kantong yang masih dipakai).
+class LedgerRuleException implements Exception {
+  const LedgerRuleException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Buku yang sedang aktif + semua perubahannya.
+///
+/// Semua perubahan lewat [_commit], lalu otomatis disimpan ke [LedgerStore]
+/// (drift/SQLite) oleh `listenSelf`, jadi data tidak hilang saat aplikasi
+/// ditutup. Semua buku dimuat ke memori saat aplikasi dibuka (datanya kecil),
+/// sehingga pindah buku tidak perlu menunggu database.
 class LedgerNotifier extends Notifier<Ledger> {
+  /// Semua buku yang dikenal, diindeks dengan id buku.
+  final Map<String, Ledger> _books = {};
+  final _rnd = Random();
   var _idCounter = 0;
 
   DateTime get _now => ref.read(clockProvider)();
+  LedgerStore get _store => ref.read(ledgerStoreProvider);
 
   @override
-  Ledger build() => DummyData.personal(today: _now);
+  Ledger build() {
+    final boot = ref.read(bootDataProvider);
+    _books
+      ..clear()
+      ..addEntries(boot.books.map((b) => MapEntry(b.book.id, b)));
+    final active = _books[boot.settings[SettingKeys.activeBookId]] ?? _books.values.firstOrNull;
+
+    // Simpan setiap perubahan state ke penyimpanan (dan ingat buku aktif).
+    var savedActive = boot.settings[SettingKeys.activeBookId];
+    listenSelf((previous, next) {
+      // previous == null: state awal dari build() (sudah tersimpan, atau data
+      // contoh sementara sebelum setup) -> tidak perlu ditulis.
+      if (previous == null) return;
+      _books[next.book.id] = next;
+      _store.sync(previous.book.id == next.book.id ? previous : null, next);
+      if (next.book.id != savedActive) {
+        savedActive = next.book.id;
+        _store.saveSetting(SettingKeys.activeBookId, next.book.id);
+      }
+    });
+
+    // Belum ada data tersimpan: tampilkan data contoh (baru disimpan setelah setup).
+    return active ?? DummyData.personal(today: _now);
+  }
+
+  /// Daftar buku yang tersimpan (untuk fitur pindah buku).
+  List<Book> get books => [for (final l in _books.values) l.book];
 
   /// Dipanggil dari layar setup awal (F33 + F48).
   void setupBook({
@@ -105,15 +186,23 @@ class LedgerNotifier extends Notifier<Ledger> {
     }
   }
 
-  /// Pindah ke buku contoh mode lain (demo fitur dua buku).
+  /// Pindah ke buku mode lain. Kalau buku itu sudah pernah dibuat, datanya
+  /// dipakai lagi (tidak ditimpa); kalau belum, dibuatkan buku contoh.
   void switchMode(BookMode mode) {
+    final existing = _books.values.where((l) => l.book.mode == mode).firstOrNull;
+    if (existing != null) {
+      state = existing;
+      return;
+    }
     final owner = state.book.ownerName;
     state = mode == BookMode.business
         ? DummyData.business(today: _now, ownerName: owner)
         : DummyData.personal(today: _now, ownerName: owner);
   }
 
-  String _newId(String prefix) => '${prefix}_new_${++_idCounter}';
+  /// Id unik yang tetap unik walau aplikasi ditutup-buka (waktu + acak + urutan).
+  String _newId(String prefix) =>
+      '${prefix}_${_now.microsecondsSinceEpoch.toRadixString(36)}${_rnd.nextInt(1 << 20).toRadixString(36)}${++_idCounter}';
 
   /// Menerapkan [next] sebagai state baru kalau tidak ada kantong yang jadi minus.
   void _commit(Ledger next) {
@@ -124,6 +213,8 @@ class LedgerNotifier extends Notifier<Ledger> {
 
   /// Memeriksa tanpa menyimpan: apakah [next] membuat saldo minus? (untuk UI)
   BalanceShortfall? check(Ledger next) => FinanceCalc.shortfall(state, next);
+
+  // ---------------- Transaksi ----------------
 
   /// Menambah transaksi baru dan mengembalikan id-nya.
   String addTxn({
@@ -170,9 +261,134 @@ class LedgerNotifier extends Notifier<Ledger> {
 
   void restoreTxn(Txn txn) => _commit(state.copyWith(txns: _sorted([txn, ...state.txns])));
 
-  void toggleDebtPaid(String id) {
-    state = state.copyWith(debts: [for (final d in state.debts) d.id == id ? d.copyWith(paid: !d.paid) : d]);
+  // ---------------- Kantong (F10) ----------------
+
+  String addWallet({
+    required String name,
+    required WalletType type,
+    required String iconKey,
+    required int color,
+    int initialBalance = 0,
+  }) {
+    final w = Wallet(
+      id: _newId('w'),
+      name: name.trim(),
+      type: type,
+      iconKey: iconKey,
+      color: color,
+      initialBalance: initialBalance,
+    );
+    _commit(state.copyWith(wallets: [...state.wallets, w]));
+    return w.id;
   }
+
+  /// Mengubah kantong. Menurunkan saldo awal tetap dicek supaya saldo tidak minus.
+  void updateWallet(Wallet w) =>
+      _commit(state.copyWith(wallets: [for (final x in state.wallets) x.id == w.id ? w : x]));
+
+  /// Jumlah transaksi yang memakai kantong (asal atau tujuan).
+  int walletUsage(String id) => state.txns.where((t) => t.walletId == id || t.toWalletId == id).length;
+
+  /// Menghapus kantong. Ditolak kalau masih dipakai transaksi atau tinggal satu.
+  void deleteWallet(String id) {
+    if (state.wallets.length <= 1) throw const LedgerRuleException('Minimal harus ada satu kantong.');
+    final used = walletUsage(id);
+    if (used > 0) {
+      throw LedgerRuleException('Kantong masih dipakai $used transaksi. Hapus/pindahkan transaksinya dulu.');
+    }
+    _commit(state.copyWith(wallets: state.wallets.where((w) => w.id != id).toList()));
+  }
+
+  // ---------------- Kategori (F13) ----------------
+
+  String addCategory({
+    required String name,
+    required TxnType type,
+    required String iconKey,
+    required int color,
+    CostGroup? group,
+  }) {
+    final c = Category(id: _newId('c'), name: name.trim(), type: type, iconKey: iconKey, color: color, group: group);
+    _commit(state.copyWith(categories: [...state.categories, c]));
+    return c.id;
+  }
+
+  void updateCategory(Category c) =>
+      _commit(state.copyWith(categories: [for (final x in state.categories) x.id == c.id ? c : x]));
+
+  int categoryUsage(String id) => state.txns.where((t) => t.categoryId == id).length;
+
+  /// Menghapus kategori (beserta anggarannya). Ditolak kalau masih dipakai transaksi.
+  void deleteCategory(String id) {
+    final used = categoryUsage(id);
+    if (used > 0) throw LedgerRuleException('Kategori masih dipakai $used transaksi.');
+    _commit(
+      state.copyWith(
+        categories: state.categories.where((c) => c.id != id).toList(),
+        budgets: state.budgets.where((b) => b.categoryId != id).toList(),
+      ),
+    );
+  }
+
+  // ---------------- Anggaran (F16) ----------------
+
+  /// Menambah atau mengganti anggaran kategori (satu anggaran per kategori).
+  void setBudget({required String categoryId, required int limit}) {
+    final existing = state.budgets.where((b) => b.categoryId == categoryId).firstOrNull;
+    _commit(
+      state.copyWith(
+        budgets: existing == null
+            ? [...state.budgets, Budget(id: _newId('b'), categoryId: categoryId, limit: limit)]
+            : [for (final b in state.budgets) b.categoryId == categoryId ? b.copyWith(limit: limit) : b],
+      ),
+    );
+  }
+
+  void deleteBudget(String categoryId) =>
+      _commit(state.copyWith(budgets: state.budgets.where((b) => b.categoryId != categoryId).toList()));
+
+  // ---------------- Target tabungan (F18) ----------------
+
+  String addGoal({required String name, required String iconKey, required int target, DateTime? deadline}) {
+    final g = SavingGoal(
+      id: _newId('g'),
+      name: name.trim(),
+      iconKey: iconKey,
+      target: target,
+      saved: 0,
+      deadline: deadline,
+    );
+    _commit(state.copyWith(goals: [...state.goals, g]));
+    return g.id;
+  }
+
+  void updateGoal(SavingGoal g) => _commit(state.copyWith(goals: [for (final x in state.goals) x.id == g.id ? g : x]));
+
+  /// Menambah (atau mengurangi, kalau negatif) jumlah yang sudah ditabung.
+  void addToGoal(String id, int amount) {
+    final g = state.goals.firstWhere((x) => x.id == id);
+    final saved = g.saved + amount;
+    if (saved < 0) throw const LedgerRuleException('Jumlah tabungan tidak boleh kurang dari 0.');
+    updateGoal(g.copyWith(saved: saved));
+  }
+
+  void deleteGoal(String id) => _commit(state.copyWith(goals: state.goals.where((g) => g.id != id).toList()));
+
+  // ---------------- Utang-piutang (F19) ----------------
+
+  String addDebt({required String person, required int amount, required bool owedToMe, DateTime? dueDate}) {
+    final d = Debt(id: _newId('d'), person: person.trim(), amount: amount, owedToMe: owedToMe, dueDate: dueDate);
+    _commit(state.copyWith(debts: [...state.debts, d]));
+    return d.id;
+  }
+
+  void updateDebt(Debt d) => _commit(state.copyWith(debts: [for (final x in state.debts) x.id == d.id ? d : x]));
+
+  void toggleDebtPaid(String id) {
+    _commit(state.copyWith(debts: [for (final d in state.debts) d.id == id ? d.copyWith(paid: !d.paid) : d]));
+  }
+
+  void deleteDebt(String id) => _commit(state.copyWith(debts: state.debts.where((d) => d.id != id).toList()));
 
   static List<Txn> _sorted(List<Txn> list) => list..sort((a, b) => b.date.compareTo(a.date));
 }

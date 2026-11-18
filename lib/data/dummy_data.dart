@@ -95,7 +95,7 @@ class DummyData {
     required int initialBalance,
   }) {
     return Ledger(
-      book: Book(id: 'book_1', name: bookName, mode: mode, ownerName: ownerName),
+      book: Book(id: mode == BookMode.business ? 'book_2' : 'book_1', name: bookName, mode: mode, ownerName: ownerName),
       wallets: [
         Wallet(
           id: 'w_1',
