@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Login/daftar akun ke Supabase butuh internet (juga di APK release). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Ledgr"
         android:name="${applicationName}"
