@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/models.dart';
+import '../features/account/account_page.dart';
 import '../features/budget/budget_page.dart';
 import '../features/categories/categories_page.dart';
 import '../features/debts/debts_page.dart';
@@ -35,6 +36,7 @@ class Routes {
   static const categories = '/categories';
   static const goals = '/goals';
   static const debts = '/debts';
+  static const account = '/account';
   static String txn(String id) => '/txn/$id';
 
   /// Rute tambah transaksi dengan jenis awal, atau mode edit.
@@ -107,6 +109,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.categories, pageBuilder: (_, s) => _fadeSlide(s, const CategoriesPage())),
       GoRoute(path: Routes.goals, pageBuilder: (_, s) => _fadeSlide(s, const GoalsPage())),
       GoRoute(path: Routes.debts, pageBuilder: (_, s) => _fadeSlide(s, const DebtsPage())),
+      GoRoute(path: Routes.account, pageBuilder: (_, s) => _fadeSlide(s, const AccountPage())),
     ],
   );
   ref.onDispose(router.dispose);

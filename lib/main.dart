@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'core/config/supabase_config.dart';
 import 'data/local/database.dart';
 import 'data/local/ledger_store.dart';
+import 'data/remote/auth_service.dart';
 import 'state/providers.dart';
 
 Future<void> main() async {
@@ -16,13 +19,31 @@ Future<void> main() async {
 
   // Buka database lokal dan baca semua data sebelum layar pertama tampil.
   final (store, boot) = await openStore();
+  // Akun (opsional). Tidak butuh internet saat dimulai; sesi lama dipulihkan.
+  final auth = await startAuth();
 
   runApp(
     ProviderScope(
-      overrides: [ledgerStoreProvider.overrideWithValue(store), bootDataProvider.overrideWithValue(boot)],
+      overrides: [
+        ledgerStoreProvider.overrideWithValue(store),
+        bootDataProvider.overrideWithValue(boot),
+        authServiceProvider.overrideWithValue(auth),
+      ],
       child: const LedgrApp(),
     ),
   );
+}
+
+/// Memulai Supabase. Kalau gagal, fitur akun dimatikan dan aplikasi tetap
+/// jalan dalam mode tamu.
+Future<AuthService> startAuth() async {
+  try {
+    await Supabase.initialize(url: kSupabaseUrl, publishableKey: kSupabasePublishableKey);
+    return SupabaseAuthService(Supabase.instance.client);
+  } catch (e) {
+    debugPrint('[Ledgr] Supabase gagal dimulai, fitur akun dimatikan: $e');
+    return const UnavailableAuthService();
+  }
 }
 
 /// Membuka SQLite (drift). Kalau gagal (misal browser memblokir penyimpanan),

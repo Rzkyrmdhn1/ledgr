@@ -40,6 +40,7 @@ dependencies:
   intl: ^0.20.3
   drift: ^2.35.4
   drift_flutter: ^0.3.1
+  supabase_flutter: ^2.18.3
 
 dev_dependencies:
   flutter_test:

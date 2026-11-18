@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ledgr/app/app.dart';
 import 'package:ledgr/features/onboarding/splash_page.dart';
@@ -17,9 +18,13 @@ void usePhoneScreen(WidgetTester tester) {
 
 /// Menjalankan aplikasi. Kalau [onboarded] true, onboarding dilewati dan
 /// aplikasi langsung masuk beranda dengan data contoh pribadi.
-Future<ProviderContainer> pumpLedgr(WidgetTester tester, {bool onboarded = true}) async {
+Future<ProviderContainer> pumpLedgr(
+  WidgetTester tester, {
+  bool onboarded = true,
+  List<Override> overrides = const [],
+}) async {
   usePhoneScreen(tester);
-  final container = ProviderContainer(overrides: [clockProvider.overrideWithValue(() => kToday)]);
+  final container = ProviderContainer(overrides: [clockProvider.overrideWithValue(() => kToday), ...overrides]);
   addTearDown(container.dispose);
   if (onboarded) container.read(settingsProvider.notifier).completeOnboarding();
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const LedgrApp()));

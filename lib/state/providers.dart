@@ -9,6 +9,7 @@ import '../data/dummy_data.dart';
 import '../data/finance_calc.dart';
 import '../data/local/ledger_store.dart';
 import '../data/models.dart';
+import '../data/remote/auth_service.dart';
 
 /// Sumber waktu. Di-override di test supaya tanggal "hari ini" tetap.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -394,3 +395,34 @@ class LedgerNotifier extends Notifier<Ledger> {
 }
 
 final ledgerProvider = NotifierProvider<LedgerNotifier, Ledger>(LedgerNotifier.new);
+
+// ---------------- Akun (Supabase Auth, opsional) ----------------
+
+/// Layanan akun. Di `main.dart` diganti [SupabaseAuthService]; default
+/// "tidak tersedia" supaya test tidak menghubungi server.
+final authServiceProvider = Provider<AuthService>((ref) => const UnavailableAuthService());
+
+/// Akun yang sedang masuk, atau null (mode tamu).
+class AuthNotifier extends Notifier<AuthUser?> {
+  AuthService get _svc => ref.read(authServiceProvider);
+
+  @override
+  AuthUser? build() {
+    final sub = _svc.changes.listen((u) => state = u);
+    ref.onDispose(sub.cancel);
+    return _svc.currentUser;
+  }
+
+  Future<void> signUp({required String email, required String password, String? nickname}) async =>
+      state = await _svc.signUp(email: email, password: password, nickname: nickname);
+
+  Future<void> signIn({required String email, required String password}) async =>
+      state = await _svc.signIn(email: email, password: password);
+
+  Future<void> signOut() async {
+    await _svc.signOut();
+    state = null;
+  }
+}
+
+final authProvider = NotifierProvider<AuthNotifier, AuthUser?>(AuthNotifier.new);

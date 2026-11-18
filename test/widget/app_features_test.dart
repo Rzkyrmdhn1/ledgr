@@ -62,7 +62,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('switch_book')));
     await tester.pumpAndSettle();
-    expect(find.text('Pindah ke buku Usaha (data contoh)'), findsOneWidget);
+    expect(find.text('Pindah ke buku Usaha'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('nav_0')));
     await tester.pumpAndSettle();

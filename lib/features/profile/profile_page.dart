@@ -18,6 +18,7 @@ class ProfilePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ledger = ref.watch(ledgerProvider);
     final settings = ref.watch(settingsProvider);
+    final user = ref.watch(authProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final book = ledger.book;
 
@@ -40,7 +41,13 @@ class ProfilePage extends ConsumerWidget {
                       Text(book.ownerName, style: context.text.titleLarge),
                       Text('${book.name} · ${modeLabel(book.mode)}', style: TextStyle(color: context.ledgr.muted)),
                       const SizedBox(height: 2),
-                      Text('Mode tamu (data di HP ini)', style: TextStyle(color: context.ledgr.muted, fontSize: 12)),
+                      Text(
+                        user == null ? 'Mode tamu (data di HP ini)' : 'Masuk sebagai ${user.email}',
+                        key: const Key('profile_account_status'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: context.ledgr.muted, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
@@ -55,7 +62,7 @@ class ProfilePage extends ConsumerWidget {
               ref.read(ledgerProvider.notifier).switchMode(next);
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(content: Text('Pindah ke buku ${modeLabel(next)} (data contoh)')));
+                ..showSnackBar(SnackBar(content: Text('Pindah ke buku ${modeLabel(next)}')));
             },
             icon: Icon(book.isBusiness ? Icons.person_rounded : Icons.storefront_rounded),
             label: Text(book.isBusiness ? 'Pindah ke buku Pribadi' : 'Pindah ke buku Usaha'),
@@ -154,17 +161,23 @@ class ProfilePage extends ConsumerWidget {
             ),
           ),
 
-          // ---------- Segera ----------
+          // ---------- Akun & fitur berikutnya ----------
           const _Header('Akun & data'),
           SurfaceCard(
             padding: const EdgeInsets.symmetric(vertical: Gap.xs),
             child: Column(
               children: [
                 _MenuTile(
+                  key: const Key('menu_account'),
+                  icon: Icons.account_circle_rounded,
+                  label: user == null ? 'Masuk / daftar akun' : 'Akun (${user.email})',
+                  onTap: () => context.push(Routes.account),
+                ),
+                _MenuTile(
                   icon: Icons.cloud_upload_rounded,
-                  label: 'Login & backup cloud',
+                  label: 'Backup & sinkron cloud',
                   badge: 'Soon',
-                  onTap: () => showSoon(context, 'Login & backup'),
+                  onTap: () => showSoon(context, 'Backup & sinkron cloud'),
                 ),
                 _MenuTile(
                   icon: Icons.picture_as_pdf_rounded,
@@ -190,7 +203,7 @@ class ProfilePage extends ConsumerWidget {
           const SizedBox(height: Gap.xl),
           Center(
             child: Text(
-              'Ledgr v0.1.0 · prototype\nFont: Plus Jakarta Sans (SIL Open Font License)',
+              'Ledgr v0.2.0\nFont: Plus Jakarta Sans (SIL Open Font License)',
               textAlign: TextAlign.center,
               style: TextStyle(color: context.ledgr.muted, fontSize: 12),
             ),
@@ -350,7 +363,7 @@ class _PaletteCard extends StatelessWidget {
 }
 
 class _MenuTile extends StatelessWidget {
-  const _MenuTile({required this.icon, required this.label, required this.onTap, this.badge});
+  const _MenuTile({super.key, required this.icon, required this.label, required this.onTap, this.badge});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
