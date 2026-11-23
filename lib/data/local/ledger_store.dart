@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../models.dart';
 import 'database.dart';
@@ -91,7 +91,7 @@ class DriftLedgerStore implements LedgerStore {
   Future<void> _enqueue(Future<void> Function() job) {
     _queue = _queue.then((_) => job()).catchError((Object e, StackTrace st) {
       lastError = e;
-      debugPrint('[Ledgr] gagal menyimpan: $e');
+      if (kDebugMode) debugPrint('[Ledgr] gagal menyimpan: $e');
     });
     return _queue;
   }

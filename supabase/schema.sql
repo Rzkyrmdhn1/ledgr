@@ -226,4 +226,92 @@ create policy "pemilik_select" on public.profiles for select to authenticated
 create policy "pemilik_update" on public.profiles for update to authenticated
   using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 
+-- ---------- Pengamanan: batas ukuran dan rentang nilai ----------
+-- Publishable key bersifat publik, jadi server tidak boleh hanya mengandalkan
+-- validasi di aplikasi. Batas ini mencegah kuota database dihabiskan oleh baris
+-- berukuran besar dan menolak nominal di luar rentang aplikasi (kMaxAmount).
+do $$
+declare
+  r record;
+begin
+  for r in
+    select * from (values
+      ('books', 'ledgr_id_len', 'char_length(id) between 1 and 64'),
+      ('wallets', 'ledgr_id_len', 'char_length(id) between 1 and 64 and char_length(book_id) between 1 and 64'),
+      ('wallets', 'ledgr_icon_len', 'char_length(icon_key) between 1 and 40'),
+      ('wallets', 'ledgr_color_range', 'color between 0 and 4294967295'),
+      ('wallets', 'ledgr_balance_range', 'initial_balance between -9999999999 and 9999999999'),
+      ('categories', 'ledgr_id_len', 'char_length(id) between 1 and 64 and char_length(book_id) between 1 and 64'),
+      ('categories', 'ledgr_icon_len', 'char_length(icon_key) between 1 and 40'),
+      ('categories', 'ledgr_color_range', 'color between 0 and 4294967295'),
+      ('transactions', 'ledgr_id_len', 'char_length(id) between 1 and 64 and char_length(book_id) between 1 and 64'),
+      ('transactions', 'ledgr_ref_len', 'char_length(wallet_id) <= 64 and char_length(to_wallet_id) <= 64 and char_length(category_id) <= 64'),
+      ('budgets', 'ledgr_id_len', 'char_length(id) between 1 and 64 and char_length(book_id) between 1 and 64'),
+      ('budgets', 'ledgr_ref_len', 'char_length(category_id) <= 64'),
+      ('budgets', 'ledgr_limit_range', 'limit_amount <= 9999999999'),
+      ('saving_goals', 'ledgr_id_len', 'char_length(id) between 1 and 64 and char_length(book_id) between 1 and 64'),
+      ('saving_goals', 'ledgr_icon_len', 'char_length(icon_key) between 1 and 40'),
+      ('saving_goals', 'ledgr_amount_range', 'target <= 9999999999 and saved <= 999999999999'),
+      ('debts', 'ledgr_id_len', 'char_length(id) between 1 and 64 and char_length(book_id) between 1 and 64'),
+      ('debts', 'ledgr_amount_range', 'amount <= 9999999999')
+    ) as v(tbl, con, expr)
+  loop
+    execute format('alter table public.%I drop constraint if exists %I', r.tbl, r.con);
+    execute format('alter table public.%I add constraint %I check (%s)', r.tbl, r.con, r.expr);
+  end loop;
+end;
+$$;
+
+-- ---------- Pengamanan: batas jumlah baris per akun ----------
+-- Batas diberikan lewat argumen trigger. Baris yang sudah ada tetap boleh
+-- di-upsert walaupun kuota penuh, supaya data lama tetap bisa diperbarui.
+create or replace function public.enforce_row_quota()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  max_rows integer := TG_ARGV[0]::integer;
+  total    bigint;
+  found_row boolean;
+begin
+  -- Kunci per akun + tabel agar insert bersamaan tidak bisa melewati batas.
+  perform pg_advisory_xact_lock(hashtextextended(TG_TABLE_NAME || ':' || new.user_id::text, 0));
+  execute format('select count(*) from public.%I where user_id = $1', TG_TABLE_NAME)
+    into total using new.user_id;
+  if total < max_rows then
+    return new;
+  end if;
+
+  if TG_TABLE_NAME = 'books' then
+    select exists (select 1 from public.books b where b.user_id = new.user_id and b.id = new.id) into found_row;
+  else
+    execute format('select exists (select 1 from public.%I where user_id = $1 and book_id = $2 and id = $3)', TG_TABLE_NAME)
+      into found_row using new.user_id, to_jsonb(new) ->> 'book_id', new.id;
+  end if;
+  if found_row then
+    return new;
+  end if;
+
+  raise exception 'Batas data akun tercapai untuk %', TG_TABLE_NAME using errcode = 'P0001';
+end;
+$$;
+
+do $$
+declare
+  r record;
+begin
+  for r in
+    select * from (values
+      ('books', 10), ('wallets', 200), ('categories', 500), ('transactions', 50000),
+      ('budgets', 500), ('saving_goals', 200), ('debts', 1000)
+    ) as v(tbl, max_rows)
+  loop
+    execute format('drop trigger if exists enforce_row_quota on public.%I', r.tbl);
+    execute format('create trigger enforce_row_quota before insert on public.%I
+                    for each row execute function public.enforce_row_quota(%L)', r.tbl, r.max_rows);
+  end loop;
+end;
+$$;
+
 -- Selesai. Cek: Table Editor harus menampilkan 8 tabel dengan label "RLS enabled".

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,7 +42,7 @@ Future<AuthService> startAuth() async {
     await Supabase.initialize(url: kSupabaseUrl, publishableKey: kSupabasePublishableKey);
     return SupabaseAuthService(Supabase.instance.client);
   } catch (e) {
-    debugPrint('[Ledgr] Supabase gagal dimulai, fitur akun dimatikan: $e');
+    if (kDebugMode) debugPrint('[Ledgr] Supabase gagal dimulai, fitur akun dimatikan: $e');
     return const UnavailableAuthService();
   }
 }
@@ -52,10 +53,10 @@ Future<(LedgerStore, StoredData)> openStore() async {
   try {
     final store = DriftLedgerStore(LedgrDatabase.open());
     final boot = await store.load();
-    debugPrint('[Ledgr] database siap: ${boot.books.length} buku, ${boot.settings.length} pengaturan');
+    if (kDebugMode) debugPrint('[Ledgr] database siap: ${boot.books.length} buku, ${boot.settings.length} pengaturan');
     return (store as LedgerStore, boot);
   } catch (e) {
-    debugPrint('[Ledgr] database gagal dibuka, memakai memori: $e');
+    if (kDebugMode) debugPrint('[Ledgr] database gagal dibuka, memakai memori: $e');
     return (MemoryLedgerStore() as LedgerStore, StoredData.empty);
   }
 }

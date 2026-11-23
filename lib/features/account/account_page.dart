@@ -241,7 +241,7 @@ class _AuthFormState extends ConsumerState<_AuthForm> {
                 onPressed: () => setState(() => _showPassword = !_showPassword),
               ),
             ),
-            validator: AuthRules.password,
+            validator: _register ? AuthRules.newPassword : AuthRules.password,
           ),
           if (_error != null) ...[
             const SizedBox(height: Gap.md),

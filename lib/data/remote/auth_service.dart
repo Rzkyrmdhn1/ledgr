@@ -35,7 +35,8 @@ abstract class AuthService {
 
 /// Validasi di sisi aplikasi sebelum menghubungi server.
 abstract final class AuthRules {
-  static const minPassword = 6;
+  /// Batas untuk kata sandi baru saat mendaftar.
+  static const minPassword = 8;
   static final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   static String? email(String? v) {
@@ -45,8 +46,13 @@ abstract final class AuthRules {
     return null;
   }
 
-  static String? password(String? v) {
-    if ((v ?? '').isEmpty) return 'Kata sandi wajib diisi';
+  /// Saat masuk: cukup wajib diisi, supaya akun lama dengan sandi pendek tetap bisa login.
+  static String? password(String? v) => (v ?? '').isEmpty ? 'Kata sandi wajib diisi' : null;
+
+  /// Saat mendaftar: kata sandi baru harus memenuhi panjang minimal.
+  static String? newPassword(String? v) {
+    final required = password(v);
+    if (required != null) return required;
     if (v!.length < minPassword) return 'Kata sandi minimal $minPassword karakter';
     return null;
   }
@@ -100,7 +106,7 @@ class SupabaseAuthService implements AuthService {
     } on AuthFailure {
       rethrow;
     } on sb.AuthException catch (e) {
-      throw AuthFailure(messageFor(e.code, e.message, e.statusCode));
+      throw AuthFailure(messageFor(e.code, e.statusCode));
     } on TimeoutException {
       throw const AuthFailure('Server tidak merespons. Coba lagi sebentar lagi.');
     } catch (e) {
@@ -110,7 +116,8 @@ class SupabaseAuthService implements AuthService {
   }
 
   /// Pesan untuk kode galat Supabase Auth (dipisah supaya bisa diuji).
-  static String messageFor(String? code, String message, String? status) => switch (code) {
+  /// Pesan mentah dari server sengaja tidak ditampilkan ke pengguna.
+  static String messageFor(String? code, String? status) => switch (code) {
     'invalid_credentials' => 'Email atau kata sandi salah.',
     'user_already_exists' || 'email_exists' => 'Email ini sudah terdaftar. Silakan masuk.',
     'weak_password' => 'Kata sandi terlalu lemah. Gunakan minimal ${AuthRules.minPassword} karakter.',
@@ -119,7 +126,7 @@ class SupabaseAuthService implements AuthService {
     'over_email_send_rate_limit' => 'Terlalu banyak percobaan. Tunggu beberapa menit lalu coba lagi.',
     'email_not_confirmed' => 'Email belum dikonfirmasi. Cek kotak masuk email kamu.',
     'signup_disabled' => 'Pendaftaran akun sedang ditutup.',
-    _ => status == null ? message : '$message ($status)',
+    _ => 'Layanan akun sedang bermasalah. Coba lagi nanti${status == null ? '.' : ' (kode $status).'}',
   };
 }
 
@@ -164,7 +171,7 @@ class FakeAuthService implements AuthService {
   @override
   Future<AuthUser> signUp({required String email, required String password, String? nickname}) async {
     final key = email.trim().toLowerCase();
-    if (_users.containsKey(key)) throw AuthFailure(SupabaseAuthService.messageFor('user_already_exists', '', null));
+    if (_users.containsKey(key)) throw AuthFailure(SupabaseAuthService.messageFor('user_already_exists', null));
     _users[key] = (password, nickname);
     final u = AuthUser(id: 'u_${_users.length}', email: key, nickname: nickname);
     _set(u);
@@ -176,7 +183,7 @@ class FakeAuthService implements AuthService {
     final key = email.trim().toLowerCase();
     final user = _users[key];
     if (user == null || user.$1 != password) {
-      throw AuthFailure(SupabaseAuthService.messageFor('invalid_credentials', '', null));
+      throw AuthFailure(SupabaseAuthService.messageFor('invalid_credentials', null));
     }
     final u = AuthUser(id: 'u_$key', email: key, nickname: user.$2);
     _set(u);

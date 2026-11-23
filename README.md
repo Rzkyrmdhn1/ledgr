@@ -74,7 +74,7 @@ Catatan:
 ## Perintah lain
 
 ```bash
-flutter test                   # 110 test
+flutter test                   # 112 test
 flutter analyze
 flutter build apk --debug      # APK di build/app/outputs/flutter-apk/
 dart run build_runner build    # hanya kalau mengubah tabel di lib/data/local/database.dart

@@ -24,17 +24,40 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('validasi: email salah format dan kata sandi kurang dari 6 karakter', (tester) async {
+  testWidgets('validasi: email salah format dan kata sandi baru kurang dari 8 karakter', (tester) async {
     await openAccount(tester);
     await submit(tester);
     expect(find.text('Email wajib diisi'), findsOneWidget);
     expect(find.text('Kata sandi wajib diisi'), findsOneWidget);
 
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('auth_email')), 'rizki@');
-    await tester.enterText(find.byKey(const Key('auth_password')), '12345');
+    await tester.enterText(find.byKey(const Key('auth_password')), '1234567');
     await submit(tester);
     expect(find.text('Format email tidak valid'), findsOneWidget);
-    expect(find.text('Kata sandi minimal 6 karakter'), findsOneWidget);
+    expect(find.text('Kata sandi minimal 8 karakter'), findsOneWidget);
+  });
+
+  testWidgets('daftar: kata sandi tepat 8 karakter diterima', (tester) async {
+    final (c, _) = await openAccount(tester);
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('auth_email')), 'batas@ledgr.test');
+    await tester.enterText(find.byKey(const Key('auth_password')), '12345678');
+    await submit(tester);
+    expect(c.read(authProvider)?.email, 'batas@ledgr.test');
+  });
+
+  testWidgets('masuk: akun lama dengan sandi 6 karakter tetap bisa login', (tester) async {
+    final (c, fake) = await openAccount(tester);
+    await fake.signUp(email: 'lama@ledgr.test', password: '123456');
+    await fake.signOut();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('auth_email')), 'lama@ledgr.test');
+    await tester.enterText(find.byKey(const Key('auth_password')), '123456');
+    await submit(tester);
+    expect(c.read(authProvider)?.email, 'lama@ledgr.test');
   });
 
   testWidgets('daftar -> masuk otomatis -> keluar -> masuk lagi; profil ikut berubah', (tester) async {
@@ -100,8 +123,9 @@ void main() {
   });
 
   test('pesan galat Supabase diterjemahkan', () {
-    expect(SupabaseAuthService.messageFor('over_request_rate_limit', 'x', '429'), contains('Terlalu banyak percobaan'));
-    expect(SupabaseAuthService.messageFor('weak_password', 'x', '422'), contains('minimal 6'));
-    expect(SupabaseAuthService.messageFor(null, 'Pesan lain', '500'), 'Pesan lain (500)');
+    expect(SupabaseAuthService.messageFor('over_request_rate_limit', '429'), contains('Terlalu banyak percobaan'));
+    expect(SupabaseAuthService.messageFor('weak_password', '422'), contains('minimal 8'));
+    expect(SupabaseAuthService.messageFor(null, '500'), 'Layanan akun sedang bermasalah. Coba lagi nanti (kode 500).');
+    expect(SupabaseAuthService.messageFor('kode_baru', null), 'Layanan akun sedang bermasalah. Coba lagi nanti.');
   });
 }
