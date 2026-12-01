@@ -5,26 +5,28 @@ Tugas akhir MK Komputasi Seluler, Politeknik Negeri Lhokseumawe.
 
 ## Status
 
-**Minggu 2: data tersimpan + akun.** Versi sekarang (v0.2.0):
+**Minggu 3: versi lengkap (v1.0.0).** Yang baru:
 
-- **Data tidak hilang lagi.** Transaksi, kantong, kategori, anggaran, target, utang, dan pengaturan tema
-  disimpan di database lokal (SQLite) di HP/browser.
-- **Kelola data sendiri:** tambah, ubah, dan hapus kantong, kategori, anggaran, target tabungan (plus
-  tambah/ambil tabungan), dan utang-piutang. Ketuk kartunya untuk mengubah.
-- **Akun opsional:** daftar/masuk/keluar di Profil → *Masuk / daftar akun*. Tanpa akun pun aplikasi bisa
-  dipakai penuh (mode tamu).
+- **Backup & pulihkan ke cloud.** Masuk akun di Profil → *Backup & pulihkan cloud*. Data di-backup otomatis
+  beberapa detik setelah berubah (dan saat Ledgr ditutup), atau tekan **Backup**. Ganti HP? Masuk akun yang sama
+  lalu pilih **Pakai data cloud** / **Pulihkan**.
+- **Data per akun.** Kalau HP dipakai bergantian, data akun A tidak akan tampil atau ikut terunggah ke akun B.
+  Saat keluar akun ada pilihan: data tetap di HP, atau hapus dari HP (backup di cloud tetap aman).
+- **Ekspor laporan PDF** (Statistik → ikon PDF, atau Profil): pilih Bulan ini / Bulan lalu / 3 bulan / Tahun ini,
+  isinya ringkasan, laba rugi (buku Usaha), grafik arus kas, per kategori, saldo kantong, dan daftar transaksi.
+  Bisa langsung dibagikan ke WhatsApp/Drive/email.
+- **Kunci PIN 6 digit + sidik jari** (Profil → *Kunci PIN & sidik jari*). Terkunci lagi kalau Ledgr ditinggal
+  (pilih Langsung / 30 detik / 1 menit / 5 menit). PIN disimpan dalam bentuk hash di penyimpanan aman HP.
+- **Notifikasi** (Profil → *Pengingat & notifikasi*, atau ikon lonceng di Beranda): pengingat harian di jam
+  pilihanmu, dan peringatan saat anggaran kategori terpakai 80% dan 100%.
+- **Ikon aplikasi & layar pembuka** Ledgr sendiri.
 
-Perbaikan dari masukan teman-teman yang sudah mencoba (makasih!):
-
-- Hapus transaksi di Riwayat sekarang **minta konfirmasi dulu**, jadi tidak terhapus karena tidak sengaja tergeser.
-- **Tahan** satu transaksi di Riwayat untuk menu cepat (detail, edit, ubah catatan/kategori, pindah kantong,
-  duplikat, salin nominal, hapus). Sambil menahan, geser jari ke pilihan lalu lepas.
-- **Saldo tidak bisa minus lagi**: transfer atau pengeluaran yang melebihi saldo kantong ditolak, dengan
-  peringatan langsung saat mengetik.
-- Grafik **Arus kas**: angka sumbu bulat tanpa koma, label minggu "M1" plus tanggal "1-7 Nov", batang
-  beranimasi, dan bisa diketuk untuk melihat nominal persisnya.
-
-Masih **Soon** (minggu 3): backup & sinkron data ke cloud, ekspor PDF, kunci PIN/sidik jari, pengingat harian.
+Batasan yang perlu diketahui:
+- Notifikasi dan sidik jari hanya ada di **APK Android**. Di Chrome keduanya tidak tersedia (ada pesannya).
+- Backup bekerja seperti "foto": isi cloud disamakan dengan isi HP saat backup. Kalau dua HP memakai akun yang
+  sama dan sama-sama mengubah data, backup terakhir yang menang.
+- Lupa PIN tidak bisa dipulihkan; pilihannya menghapus data di HP lalu memulihkan dari backup akun.
+- Foto struk masih **Soon**.
 
 ## Cara mencoba di laptop sendiri
 
@@ -64,21 +66,24 @@ Catatan:
   di-refresh. Tapi Chrome yang dibuka oleh `flutter run -d chrome` memakai profil sementara, jadi kalau
   `flutter run` dihentikan lalu dijalankan lagi, aplikasi bisa mulai kosong lagi. Itu normal. Di HP Android
   data tetap tersimpan walau aplikasi ditutup.
-- **Akun:** butuh internet. Silakan daftar dengan email kamu sendiri (tidak perlu verifikasi email). Untuk saat
-  ini akun baru dipakai untuk masuk/keluar; data transaksi masih tersimpan di perangkat dan belum dikirim ke
-  cloud (fitur backup menyusul di minggu 3).
-- Pengguna Android bisa menjalankan di HP lewat kabel USB (USB debugging aktif) dengan `flutter run`.
+- **Akun & backup:** butuh internet. Silakan daftar dengan email kamu sendiri (tidak perlu verifikasi email).
+  Setelah masuk, data di perangkat ikut tersimpan di akunmu dan bisa dipulihkan di perangkat lain.
+- Pengguna Android paling gampang memasang **APK** yang dibagikan pemilik repo (izinkan "instal dari sumber
+  tidak dikenal"). Bisa juga lewat kabel USB (USB debugging aktif) dengan `flutter run`.
   Versi iPhone belum tersedia (proyek ini belum punya folder `ios/`), jadi pengguna iPhone pakai Chrome di laptop saja.
 - Nemu bug atau punya saran? Kabari pemilik repo, sertakan layar mana, apa yang dilakukan, dan screenshot.
 
 ## Perintah lain
 
 ```bash
-flutter test                   # 112 test
+flutter test                   # 158 test
 flutter analyze
-flutter build apk --debug      # APK di build/app/outputs/flutter-apk/
+flutter build apk --release    # APK di build/app/outputs/flutter-apk/ (lihat catatan di bawah)
 dart run build_runner build    # hanya kalau mengubah tabel di lib/data/local/database.dart
 ```
+
+APK release ditandatangani dengan kunci milik pemilik repo yang dibaca dari `android/key.properties` (tidak ikut
+repo). Kalau file itu tidak ada, `flutter build apk --release` tetap jalan dengan kunci debug.
 
 ## Struktur `lib/`
 
@@ -91,8 +96,9 @@ lib/
   core/utils/               format Rupiah, skala grafik, keypad nominal, format tanggal
   data/                     model, data contoh, perhitungan keuangan
   data/local/               database SQLite (drift) + repository penyimpanan
-  data/remote/              layanan akun (Supabase Auth)
-  state/                    provider Riverpod (pengaturan, buku, akun)
+  data/remote/              layanan akun (Supabase Auth) + backup cloud
+  services/                 notifikasi lokal
+  state/                    provider Riverpod (pengaturan, buku, akun, backup, notifikasi)
   shared/widgets/           komponen bersama + komponen form
   features/                 satu folder per fitur/layar
 supabase/schema.sql         tabel cloud + Row Level Security
@@ -106,5 +112,6 @@ mengubah datanya sendiri. Kunci rahasia (secret / service_role) tidak ada di rep
 
 ## Teknologi
 
-Flutter 3.47.9, Dart 3.13.7, flutter_riverpod, go_router, fl_chart, intl, drift (SQLite), supabase_flutter.
+Flutter 3.47.9, Dart 3.13.7, flutter_riverpod, go_router, fl_chart, intl, drift (SQLite), supabase_flutter,
+pdf + printing, flutter_local_notifications + timezone, local_auth, flutter_secure_storage, crypto.
 Font Plus Jakarta Sans (SIL Open Font License). Daftar aset di `docs/asset_log.md`.
