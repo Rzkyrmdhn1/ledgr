@@ -6,6 +6,10 @@ import '../../app/router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/palettes.dart';
 import '../../data/models.dart';
+import '../lock/lock_service.dart';
+import '../report/export_sheet.dart';
+import '../../state/reminders.dart';
+import '../../state/sync.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
 
@@ -19,6 +23,9 @@ class ProfilePage extends ConsumerWidget {
     final ledger = ref.watch(ledgerProvider);
     final settings = ref.watch(settingsProvider);
     final user = ref.watch(authProvider);
+    final sync = ref.watch(syncProvider);
+    final lockOn = ref.watch(lockProvider.select((s) => s.enabled));
+    final reminder = ref.watch(reminderProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final book = ledger.book;
 
@@ -174,28 +181,33 @@ class ProfilePage extends ConsumerWidget {
                   onTap: () => context.push(Routes.account),
                 ),
                 _MenuTile(
+                  key: const Key('menu_backup'),
                   icon: Icons.cloud_upload_rounded,
-                  label: 'Backup & sinkron cloud',
-                  badge: 'Soon',
-                  onTap: () => showSoon(context, 'Backup & sinkron cloud'),
+                  label: 'Backup & pulihkan cloud',
+                  status: user == null
+                      ? 'Masuk dulu'
+                      : (sync.ownerUserId != user.id ? 'Belum terhubung' : (sync.pending ? 'Belum di-backup' : 'Aman')),
+                  onTap: () => context.push(Routes.account),
                 ),
                 _MenuTile(
+                  key: const Key('menu_pdf'),
                   icon: Icons.picture_as_pdf_rounded,
                   label: 'Ekspor laporan PDF',
-                  badge: 'Soon',
-                  onTap: () => showSoon(context, 'Ekspor PDF'),
+                  onTap: () => showExportSheet(context),
                 ),
                 _MenuTile(
+                  key: const Key('menu_lock'),
                   icon: Icons.lock_rounded,
                   label: 'Kunci PIN & sidik jari',
-                  badge: 'Soon',
-                  onTap: () => showSoon(context, 'Kunci aplikasi'),
+                  status: lockOn ? 'Aktif' : 'Mati',
+                  onTap: () => context.push(Routes.security),
                 ),
                 _MenuTile(
+                  key: const Key('menu_reminder'),
                   icon: Icons.alarm_rounded,
-                  label: 'Pengingat harian',
-                  badge: 'Soon',
-                  onTap: () => showSoon(context, 'Pengingat harian'),
+                  label: 'Pengingat & notifikasi',
+                  status: reminder.enabled ? reminder.timeLabel : 'Mati',
+                  onTap: () => context.push(Routes.reminders),
                 ),
               ],
             ),
@@ -203,7 +215,7 @@ class ProfilePage extends ConsumerWidget {
           const SizedBox(height: Gap.xl),
           Center(
             child: Text(
-              'Ledgr v0.2.0\nFont: Plus Jakarta Sans (SIL Open Font License)',
+              'Ledgr v1.0.0\nFont: Plus Jakarta Sans (SIL Open Font License)',
               textAlign: TextAlign.center,
               style: TextStyle(color: context.ledgr.muted, fontSize: 12),
             ),
@@ -363,11 +375,13 @@ class _PaletteCard extends StatelessWidget {
 }
 
 class _MenuTile extends StatelessWidget {
-  const _MenuTile({super.key, required this.icon, required this.label, required this.onTap, this.badge});
+  const _MenuTile({super.key, required this.icon, required this.label, required this.onTap, this.status});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final String? badge;
+
+  /// Keterangan singkat di kanan (misal "Aktif", "20.00").
+  final String? status;
 
   @override
   Widget build(BuildContext context) {
@@ -375,7 +389,13 @@ class _MenuTile extends StatelessWidget {
       minTileHeight: 56,
       leading: Icon(icon, color: context.colors.primary),
       title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-      trailing: badge != null ? SoonBadge(badge!) : const Icon(Icons.chevron_right_rounded),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (status != null) Text(status!, style: TextStyle(color: context.ledgr.muted, fontSize: 12.5)),
+          const Icon(Icons.chevron_right_rounded),
+        ],
+      ),
       onTap: onTap,
     );
   }

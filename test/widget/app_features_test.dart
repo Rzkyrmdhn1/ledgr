@@ -156,17 +156,34 @@ void main() {
     expect(find.text('Lunas'), findsOneWidget);
   });
 
-  testWidgets('fitur yang belum tersedia berlabel Soon, bukan Minggu 2/3', (tester) async {
+  // Minggu 3: keempat menu yang dulu berlabel Soon sekarang fitur asli.
+  // (Menggantikan test minggu 1 "fitur yang belum tersedia berlabel Soon".)
+  testWidgets('menu Akun & data tidak lagi berlabel Soon dan membuka fiturnya', (tester) async {
     await pumpLedgr(tester);
     await tester.tap(find.byKey(const Key('nav_3')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Pengingat harian'), 200, scrollable: scrollableOf('profile_list'));
-    expect(find.text('Soon'), findsNWidgets(4));
-    expect(find.textContaining('Minggu'), findsNothing);
-    await tester.ensureVisible(find.text('Pengingat harian'));
+    // Gulir sampai paling bawah supaya menu tidak tertutup bottom navigation.
+    await tester.drag(find.byKey(const Key('profile_list')), const Offset(0, -3000));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pengingat harian'));
-    await tester.pump();
-    expect(find.text('Pengingat harian segera hadir. Soon!'), findsOneWidget);
+    expect(find.text('Soon'), findsNothing);
+    expect(find.textContaining('Minggu'), findsNothing);
+    expect(find.text('Mati'), findsNWidgets(2), reason: 'status kunci PIN dan pengingat');
+
+    await tester.tap(find.byKey(const Key('menu_reminder')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reminder_switch')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('menu_lock')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kunci aplikasi mati'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('menu_pdf')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ekspor laporan PDF'), findsWidgets);
+    expect(find.byKey(const Key('export_go')), findsOneWidget);
   });
 }

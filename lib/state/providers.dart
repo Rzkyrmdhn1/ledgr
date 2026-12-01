@@ -90,6 +90,12 @@ class SettingsNotifier extends Notifier<SettingsState> {
     state = state.copyWith(onboarded: true);
     _store.saveSetting(SettingKeys.onboarded, 'true');
   }
+
+  /// Kembali ke onboarding (setelah data di HP dihapus).
+  void resetOnboarding() {
+    state = state.copyWith(onboarded: false);
+    _store.saveSetting(SettingKeys.onboarded, 'false');
+  }
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, SettingsState>(SettingsNotifier.new);
@@ -131,6 +137,10 @@ class LedgerNotifier extends Notifier<Ledger> {
   final _rnd = Random();
   var _idCounter = 0;
 
+  /// true selama [replaceAll] mengganti state: perubahan itu sudah ditulis
+  /// lewat [LedgerStore.replaceAll], jadi tidak perlu disimpan lagi.
+  var _replacing = false;
+
   DateTime get _now => ref.read(clockProvider)();
   LedgerStore get _store => ref.read(ledgerStoreProvider);
 
@@ -148,6 +158,10 @@ class LedgerNotifier extends Notifier<Ledger> {
       // previous == null: state awal dari build() (sudah tersimpan, atau data
       // contoh sementara sebelum setup) -> tidak perlu ditulis.
       if (previous == null) return;
+      if (_replacing) {
+        savedActive = next.book.id;
+        return;
+      }
       _books[next.book.id] = next;
       _store.sync(previous.book.id == next.book.id ? previous : null, next);
       if (next.book.id != savedActive) {
@@ -162,6 +176,28 @@ class LedgerNotifier extends Notifier<Ledger> {
 
   /// Daftar buku yang tersimpan (untuk fitur pindah buku).
   List<Book> get books => [for (final l in _books.values) l.book];
+
+  /// Isi semua buku (untuk backup ke cloud). Kalau belum ada yang tersimpan
+  /// (mode demo `LEDGR_SKIP_ONBOARDING`), buku yang sedang tampil dipakai.
+  List<Ledger> get allLedgers => _books.isEmpty ? [state] : _books.values.toList();
+
+  /// Mengganti seluruh data di perangkat, misalnya dengan data dari backup
+  /// cloud, atau mengosongkannya ([books] kosong) saat data dihapus dari HP.
+  /// Kalau kosong, state kembali ke data contoh (belum disimpan) sampai setup awal.
+  Future<void> replaceAll(List<Ledger> books, {String? activeBookId}) async {
+    _books
+      ..clear()
+      ..addEntries(books.map((b) => MapEntry(b.book.id, b)));
+    final write = _store.replaceAll(books);
+    _replacing = true;
+    try {
+      state = _books[activeBookId] ?? _books.values.firstOrNull ?? DummyData.personal(today: _now);
+    } finally {
+      _replacing = false;
+    }
+    if (_books.isNotEmpty) await _store.saveSetting(SettingKeys.activeBookId, state.book.id);
+    await write;
+  }
 
   /// Dipanggil dari layar setup awal (F33 + F48).
   void setupBook({

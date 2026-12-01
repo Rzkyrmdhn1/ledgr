@@ -73,7 +73,10 @@ void main() {
     expect(c.read(authProvider)?.email, 'teman@ledgr.test');
     expect(c.read(authProvider)?.nickname, 'Rizki', reason: 'nama panggilan diisi dari nama pemilik buku');
 
+    // Minggu 3: keluar membuka pilihan data (tetap di HP / hapus dari HP).
     await tester.tap(find.byKey(const Key('sign_out')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sign_out_keep')));
     await tester.pumpAndSettle();
     expect(c.read(authProvider), isNull);
     expect(find.byKey(const Key('auth_submit')), findsOneWidget);

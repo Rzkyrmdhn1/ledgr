@@ -10,6 +10,7 @@ import '../../data/finance_calc.dart';
 import '../../data/models.dart';
 import '../../shared/widgets/common.dart';
 import '../../state/providers.dart';
+import '../report/export_sheet.dart';
 
 enum StatsPeriod { week, month, year }
 
@@ -63,7 +64,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             key: const Key('export_pdf'),
             tooltip: 'Ekspor PDF',
             icon: const Icon(Icons.picture_as_pdf_rounded),
-            onPressed: () => showSoon(context, 'Ekspor laporan PDF'),
+            onPressed: () => showExportSheet(context),
           ),
         ],
       ),

@@ -64,8 +64,9 @@ class HomePage extends ConsumerWidget {
                     icon: Icon(hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded),
                   ),
                   IconButton(
-                    tooltip: 'Notifikasi',
-                    onPressed: () => showSoon(context, 'Notifikasi'),
+                    key: const Key('home_notif'),
+                    tooltip: 'Pengingat & notifikasi',
+                    onPressed: () => context.push(Routes.reminders),
                     icon: const Icon(Icons.notifications_none_rounded),
                   ),
                 ],

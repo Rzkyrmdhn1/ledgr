@@ -9,10 +9,12 @@ import '../features/categories/categories_page.dart';
 import '../features/debts/debts_page.dart';
 import '../features/goals/goals_page.dart';
 import '../features/home/home_page.dart';
+import '../features/lock/security_page.dart';
 import '../features/onboarding/onboarding_page.dart';
 import '../features/onboarding/setup_page.dart';
 import '../features/onboarding/splash_page.dart';
 import '../features/profile/profile_page.dart';
+import '../features/reminders/reminders_page.dart';
 import '../features/stats/stats_page.dart';
 import '../features/transactions/add_transaction_page.dart';
 import '../features/transactions/history_page.dart';
@@ -37,6 +39,8 @@ class Routes {
   static const goals = '/goals';
   static const debts = '/debts';
   static const account = '/account';
+  static const security = '/security';
+  static const reminders = '/reminders';
   static String txn(String id) => '/txn/$id';
 
   /// Rute tambah transaksi dengan jenis awal, atau mode edit.
@@ -110,6 +114,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Routes.goals, pageBuilder: (_, s) => _fadeSlide(s, const GoalsPage())),
       GoRoute(path: Routes.debts, pageBuilder: (_, s) => _fadeSlide(s, const DebtsPage())),
       GoRoute(path: Routes.account, pageBuilder: (_, s) => _fadeSlide(s, const AccountPage())),
+      GoRoute(path: Routes.security, pageBuilder: (_, s) => _fadeSlide(s, const SecurityPage())),
+      GoRoute(path: Routes.reminders, pageBuilder: (_, s) => _fadeSlide(s, const RemindersPage())),
     ],
   );
   ref.onDispose(router.dispose);

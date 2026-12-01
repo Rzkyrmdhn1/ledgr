@@ -236,8 +236,7 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Logo sementara Ledgr (huruf "L" di kotak gradien). Ikon asli dari user
-/// dipasang di minggu 3.
+/// Logo Ledgr: huruf "L" dengan tiga batang grafik.
 class LedgrLogo extends StatelessWidget {
   const LedgrLogo({super.key, this.size = 72});
 
@@ -245,21 +244,29 @@ class LedgrLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = context.ledgr.cardGradient;
+    // Ikon aplikasi (F47): gambar yang sama dengan ikon launcher Android.
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.3),
-        gradient: LinearGradient(colors: g, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(size * 0.26),
         boxShadow: [
-          BoxShadow(color: g.first.withValues(alpha: 0.35), blurRadius: size * 0.4, offset: Offset(0, size * 0.12)),
+          BoxShadow(
+            color: const Color(0xFF2EE59D).withValues(alpha: 0.22),
+            blurRadius: size * 0.35,
+            offset: Offset(0, size * 0.1),
+          ),
         ],
       ),
-      alignment: Alignment.center,
-      child: Text(
-        'L',
-        style: TextStyle(color: Colors.white, fontSize: size * 0.52, fontWeight: FontWeight.w800, height: 1),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'assets/icon/ledgr_icon_512.png',
+        key: const Key('ledgr_logo'),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: 'Logo Ledgr',
       ),
     );
   }

@@ -20,6 +20,19 @@ abstract final class SettingKeys {
   static const hideAmounts = 'hide_amounts';
   static const onboarded = 'onboarded';
   static const activeBookId = 'active_book_id';
+
+  // Minggu 3: akun, backup, notifikasi, kunci aplikasi.
+  /// Id akun pemilik data di HP ini (kosong = data tamu). Temuan audit T2.
+  static const ownerUserId = 'owner_user_id';
+  static const lastBackupAt = 'last_backup_at';
+  static const autoBackup = 'auto_backup';
+
+  /// 'true' kalau ada perubahan yang belum di-backup ke cloud.
+  static const pendingBackup = 'pending_backup';
+  static const reminderEnabled = 'reminder_enabled';
+  static const reminderTime = 'reminder_time';
+  static const budgetAlerts = 'budget_alerts';
+  static const lockDelay = 'lock_delay_seconds';
 }
 
 /// Lapisan penyimpanan (repository pattern): UI dan state tidak tahu data
@@ -34,6 +47,10 @@ abstract class LedgerStore {
   /// Menyimpan perubahan dari [before] ke [after] (buku yang sama), atau
   /// seluruh buku kalau [before] null / bukunya berbeda / belum pernah disimpan.
   Future<void> sync(Ledger? before, Ledger after);
+
+  /// Mengganti SEMUA buku di perangkat dengan [books] (dipakai saat memulihkan
+  /// backup cloud atau menghapus data dari HP saat keluar akun).
+  Future<void> replaceAll(List<Ledger> books);
 
   /// Menunggu semua penulisan yang masih antre selesai (dipakai di test).
   Future<void> flush();
@@ -61,6 +78,11 @@ class MemoryLedgerStore implements LedgerStore {
 
   @override
   Future<void> sync(Ledger? before, Ledger after) async => books[after.book.id] = after;
+
+  @override
+  Future<void> replaceAll(List<Ledger> list) async => books
+    ..clear()
+    ..addEntries(list.map((b) => MapEntry(b.book.id, b)));
 
   @override
   Future<void> flush() async {}
@@ -196,6 +218,36 @@ class DriftLedgerStore implements LedgerStore {
   @override
   Future<void> saveSetting(String key, String value) =>
       _enqueue(() => db.into(db.settings).insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value)));
+
+  @override
+  Future<void> replaceAll(List<Ledger> books) => _enqueue(() async {
+    await db.transaction(() async {
+      // Anak dulu, baru buku (tidak bergantung pada PRAGMA foreign_keys).
+      for (final TableInfo<Table, Object?> table in [
+        db.txns,
+        db.budgets,
+        db.goals,
+        db.debts,
+        db.wallets,
+        db.categories,
+        db.books,
+      ]) {
+        await db.delete(table).go();
+      }
+      for (final l in books) {
+        await _writeBook(l.book);
+        await _writeWallets(l.book.id, l.wallets);
+        await _writeCategories(l.book.id, l.categories);
+        await _writeBudgets(l.book.id, l.budgets);
+        await _writeGoals(l.book.id, l.goals);
+        await _writeDebts(l.book.id, l.debts);
+        await db.batch((b) => b.insertAll(db.txns, [for (final t in l.txns) _txnRow(l.book.id, t)]));
+      }
+    });
+    _known
+      ..clear()
+      ..addAll(books.map((b) => b.book.id));
+  });
 
   @override
   Future<void> sync(Ledger? before, Ledger after) => _enqueue(() async {

@@ -199,6 +199,20 @@ class FinanceCalc {
     ];
   }
 
+  /// Ambang peringatan anggaran: 0 (aman), 80, atau 100 (persen).
+  static int budgetThreshold(double ratio) => ratio >= 1 ? 100 : (ratio >= 0.8 ? 80 : 0);
+
+  /// Anggaran yang baru saja melewati ambang 80% atau 100% akibat perubahan
+  /// dari [before] ke [after] (F17). Dipakai untuk notifikasi; anggaran yang
+  /// sudah di atas ambang sebelumnya tidak diulang.
+  static List<BudgetUsage> budgetCrossings(Ledger before, Ledger after, DateTime month) {
+    final prev = {for (final u in budgetUsages(before, month)) u.category.id: budgetThreshold(u.ratio)};
+    return [
+      for (final u in budgetUsages(after, month))
+        if (budgetThreshold(u.ratio) > (prev[u.category.id] ?? 0)) u,
+    ];
+  }
+
   // ---------------- Laba rugi mode Usaha (F49) ----------------
 
   static ProfitLoss profitLoss(Ledger l, Iterable<Txn> txns) {

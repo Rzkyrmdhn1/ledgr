@@ -154,7 +154,7 @@ class UnavailableAuthService implements AuthService {
 
 /// Layanan akun palsu di memori untuk widget test (meniru aturan Supabase).
 class FakeAuthService implements AuthService {
-  final _users = <String, (String password, String? nickname)>{};
+  final _users = <String, (String password, String? nickname, String id)>{};
   final _controller = StreamController<AuthUser?>.broadcast();
   AuthUser? _current;
 
@@ -172,8 +172,10 @@ class FakeAuthService implements AuthService {
   Future<AuthUser> signUp({required String email, required String password, String? nickname}) async {
     final key = email.trim().toLowerCase();
     if (_users.containsKey(key)) throw AuthFailure(SupabaseAuthService.messageFor('user_already_exists', null));
-    _users[key] = (password, nickname);
-    final u = AuthUser(id: 'u_${_users.length}', email: key, nickname: nickname);
+    // Id tetap per akun (seperti Supabase), dipakai untuk aturan kepemilikan data.
+    final id = 'u_${_users.length + 1}';
+    _users[key] = (password, nickname, id);
+    final u = AuthUser(id: id, email: key, nickname: nickname);
     _set(u);
     return u;
   }
@@ -185,7 +187,7 @@ class FakeAuthService implements AuthService {
     if (user == null || user.$1 != password) {
       throw AuthFailure(SupabaseAuthService.messageFor('invalid_credentials', null));
     }
-    final u = AuthUser(id: 'u_$key', email: key, nickname: user.$2);
+    final u = AuthUser(id: user.$3, email: key, nickname: user.$2);
     _set(u);
     return u;
   }
